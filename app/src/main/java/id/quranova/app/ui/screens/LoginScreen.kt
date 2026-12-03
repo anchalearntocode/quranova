@@ -79,6 +79,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.quranova.app.R
@@ -539,28 +540,25 @@ private fun AuthFormScreen(
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = if (isRegister) "Sudah punya akun?" else "Belum punya akun?",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HeroOnDarkSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HeroOnDarkSecondary.copy(alpha = 0.78f),
                 )
-                Spacer(Modifier.width(8.dp))
-                Box(
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = if (isRegister) "Masuk" else "Daftar",
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = TextDecoration.Underline,
+                    ),
+                    color = HeroOnDarkPrimary,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(HeroChipBg)
-                        .border(1.dp, HeroOnDarkPrimary.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable {
                             error = null
                             onSwitchMode()
                         }
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (isRegister) "Masuk" else "Daftar",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = HeroOnDarkPrimary,
-                    )
-                }
+                        .padding(horizontal = 6.dp, vertical = 10.dp),
+                )
             }
 
             // Brand logo transparan putih/abu tipis di tengah + teks QURANOVA di bawahnya (menciut halus saat keyboard naik)
