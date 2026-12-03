@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -332,12 +333,7 @@ fun QuranovaApp(
                             )
                         }
                     }
-                    Text(
-                        "QURANOVA LMS · v0.1",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 28.dp, bottom = 24.dp),
-                    )
+                    Spacer(Modifier.height(24.dp))
                 }
                 }
                 }

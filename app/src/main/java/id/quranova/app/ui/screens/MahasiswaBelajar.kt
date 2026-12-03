@@ -100,10 +100,9 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
     val submitted = remember { mutableStateMapOf<String, Int>() }
     val quizScores = remember { mutableStateMapOf<String, Double>() }
 
-    val myGroup = Sample.myGroupName.ifBlank { p.student.group }
     PageHead(
         "Materi & tugas",
-        "${Sample.classInfo.name.ifBlank { "Mentoring" }} · ${myGroup.ifBlank { "Kelompok" }} · ${p.tugasDone} dari ${Sample.assignments.size} tugas terkumpul",
+        "${p.tugasDone} dari ${Sample.assignments.size} tugas terkumpul",
     )
     UnderlineTabs(listOf("Tugas", "Materi", "Kuis"), tab, { tab = it })
     Spacer(Modifier.height(14.dp))
@@ -200,12 +199,6 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
                     }
                 }
             }
-            Text(
-                "Resubmit diperbolehkan sebelum tenggat. Versi terakhir menjadi bahan penilaian Pementor.",
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         else -> {
             if (Sample.quizzes.isEmpty()) {
@@ -239,12 +232,6 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
                     }
                 }
             }
-            Text(
-                "Jawaban dikoreksi otomatis dari kunci Bank Soal. Nilai masuk ke List Pementoring.",
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 
@@ -353,20 +340,19 @@ fun MahasiswaHafalanScreen() {
         }
     }
 
-    PageHead("Hafalan wajib", "25 surah wajib · setoran video diverifikasi Pementor")
+    PageHead("Hafalan wajib", "${p.surahPassed} dari 25 surah lulus")
 
     QCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("${p.surahPassed}", fontFamily = GeistMono, fontSize = 40.sp, lineHeight = 44.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Text("  dari 25 lulus", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                    Text("${p.surahPassed}", fontFamily = GeistMono, fontSize = 36.sp, lineHeight = 40.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                    Text("  / 25 surah", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "$remaining surah lagi · syarat A ${(20 - p.surahPassed).coerceAtLeast(0)} surah lagi",
+                    "$remaining surah tersisa · target A ${Sample.weightMinSurah} surah",
                     fontSize = 12.sp,
-                    lineHeight = 17.sp,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -375,18 +361,11 @@ fun MahasiswaHafalanScreen() {
                 ratio = p.surahPassed / 25f,
                 label = "${fmtScore(p.hafalanPct)}%",
                 sublabel = "lulus",
-                size = 76,
+                size = 72,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         ProgressTrack(ratio = p.surahPassed / 25f, markerRatio = 0.8f)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Capaian hafalan = ${p.surahPassed} ÷ 25 × 100 = ${fmtScore(p.hafalanPct)}%.",
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 
     Spacer(Modifier.height(12.dp))
@@ -394,16 +373,9 @@ fun MahasiswaHafalanScreen() {
         pendingReview != null -> QCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Menunggu review Pementor", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Menunggu review", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
                     Text("Surah ${pendingReview.surah}", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "Setoran video sudah terkirim. Setor surah berikutnya setelah dinilai.",
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 StatusPill("Review", Tone.DATA)
             }
@@ -422,15 +394,8 @@ fun MahasiswaHafalanScreen() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Setoran berikutnya", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text("${next.latin} · ${next.ayah} ayat", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        "Rekam bacaan atau unggah video, lalu kirim untuk dinilai Pementor.",
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 Text(next.arabic, style = QuranTextStyles.arabicSurahTitle, color = MaterialTheme.colorScheme.onSurface)
             }
@@ -440,16 +405,9 @@ fun MahasiswaHafalanScreen() {
                 onClick = { if (!uploading) surahToSetor = next },
                 enabled = !uploading,
             )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Ingin surah lain? Ketuk surah mana pun pada daftar di bawah untuk menyetornya.",
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         else -> QCard {
-            Text("Semua surah wajib sudah lulus. Hafalan lengkap.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+            Text("Seluruh 25 surah wajib telah lulus.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
         }
     }
 
@@ -497,18 +455,11 @@ fun MahasiswaHafalanScreen() {
             }
             if (rows.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Tidak ada surah yang cocok. Ubah kata kunci atau filter.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tidak ada surah yang cocok.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "Setoran berupa video rekaman bacaan (maks 100 MB). Pementor menilai lalu video dihapus otomatis setelah lulus.",
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 
     surahDetail?.let { target ->
         SurahDetailDialog(
