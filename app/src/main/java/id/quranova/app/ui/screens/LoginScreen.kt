@@ -2,6 +2,7 @@ package id.quranova.app.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,9 +19,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -69,6 +72,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -205,6 +209,7 @@ private fun AuthHeroCanvasBackground(modifier: Modifier = Modifier) {
 @Composable
 private fun LayeredSheetContainer(
     modifier: Modifier = Modifier,
+    peekHeight: androidx.compose.ui.unit.Dp = 14.dp,
     content: @Composable () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -216,7 +221,7 @@ private fun LayeredSheetContainer(
         Box(
             Modifier
                 .fillMaxWidth(0.88f)
-                .height(14.dp)
+                .height(peekHeight)
                 .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
                 .background(HeroOnDarkPrimary.copy(alpha = 0.20f)),
         )
@@ -465,6 +470,16 @@ private fun AuthFormScreen(
 ) {
     val cs = MaterialTheme.colorScheme
     val ext = LocalExtendedColors.current
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
+    val heroAnimSpec = tween<androidx.compose.ui.unit.Dp>(durationMillis = 260, easing = FastOutSlowInEasing)
+    val heroTopPad by animateDpAsState(if (imeVisible) 2.dp else 44.dp, heroAnimSpec, label = "hero-top")
+    val heroBottomPad by animateDpAsState(if (imeVisible) 10.dp else 56.dp, heroAnimSpec, label = "hero-bottom")
+    val logoSize by animateDpAsState(if (imeVisible) 44.dp else 112.dp, heroAnimSpec, label = "logo-size")
+    val logoGap by animateDpAsState(if (imeVisible) 4.dp else 12.dp, heroAnimSpec, label = "logo-gap")
+    val peekHeight by animateDpAsState(if (imeVisible) 8.dp else 14.dp, heroAnimSpec, label = "peek-height")
+    val sheetVertPad by animateDpAsState(if (imeVisible) 18.dp else 28.dp, heroAnimSpec, label = "sheet-vpad")
+
     var nim by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
@@ -548,32 +563,35 @@ private fun AuthFormScreen(
                 }
             }
 
-            // Brand logo transparan putih/abu tipis di tengah + teks QURANOVA di bawahnya
+            // Brand logo transparan putih/abu tipis di tengah + teks QURANOVA di bawahnya (menciut halus saat keyboard naik)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 44.dp, bottom = 56.dp),
+                    .padding(top = heroTopPad, bottom = heroBottomPad),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.logo_quranova_white),
                     contentDescription = "Logo QURANOVA",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(112.dp),
+                    modifier = Modifier.size(logoSize),
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(logoGap))
                 Text(
                     text = "QURANOVA",
-                    style = MaterialTheme.typography.headlineSmall.copy(
+                    style = (if (imeVisible) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall).copy(
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.6.sp,
+                        letterSpacing = if (imeVisible) 2.sp else 2.6.sp,
                     ),
                     color = HeroOnDarkPrimary,
                 )
             }
 
             // Sheet putih melengkung berisi form Login / Daftar dengan transisi geser kiri-kanan yang mulus
-            LayeredSheetContainer(Modifier.weight(1f)) {
+            LayeredSheetContainer(
+                modifier = Modifier.weight(1f),
+                peekHeight = peekHeight,
+            ) {
                 AnimatedContent(
                     targetState = isRegister,
                     transitionSpec = {
@@ -597,7 +615,7 @@ private fun AuthFormScreen(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .navigationBarsPadding()
-                            .padding(horizontal = 24.dp, vertical = 28.dp),
+                            .padding(horizontal = 24.dp, vertical = sheetVertPad),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
@@ -839,4 +857,12 @@ private fun AuthField(
         ),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun LoginScreenPreview() {
+    QTheme {
+        LoginScreen(onSignedIn = {})
+    }
 }
