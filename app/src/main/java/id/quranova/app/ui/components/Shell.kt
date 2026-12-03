@@ -215,21 +215,16 @@ fun QTopBar(
                         }
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(HeroChipBg)
-                        .border(1.dp, HeroOnDarkPrimary.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onMenu),
-                    contentAlignment = Alignment.Center,
+                Spacer(Modifier.width(6.dp))
+                IconButton(
+                    onClick = onMenu,
+                    modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
                         Icons.Rounded.Settings,
                         contentDescription = "Buka menu",
                         tint = HeroOnDarkPrimary,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
