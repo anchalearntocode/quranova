@@ -171,14 +171,10 @@ fun QTopBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.logo_quranova_mark),
+                    painter = painterResource(id = R.drawable.logo_quranova_white),
                     contentDescription = "Logo QURANOVA",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(HeroOnDarkPrimary)
-                        .border(1.5.dp, HeroOnDarkPrimary.copy(alpha = 0.35f), CircleShape),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(46.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(
