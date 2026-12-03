@@ -22,14 +22,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
+import com.composables.icons.lucide.Award
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.BookText
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.ListChecks
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.NotebookPen
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.quranova.app.ui.components.CardHeader
@@ -100,18 +103,18 @@ fun MahasiswaBerandaScreen(
     Spacer(Modifier.height(6.dp))
     MahasiswaQuickMenuGrid(
         items = listOf(
-            QuickMenuAction("Tugas", Icons.Rounded.Edit) { onOpenBelajar("Tugas") },
-            QuickMenuAction("Materi", Icons.AutoMirrored.Rounded.List) { onOpenBelajar("Materi") },
-            QuickMenuAction("Kuis", Icons.Rounded.PlayArrow) { onOpenBelajar("Kuis") },
-            QuickMenuAction("Hafalan", Icons.Rounded.Star, onOpenHafalan),
-            QuickMenuAction("Presensi", Icons.Rounded.DateRange) { attendanceOpen = true },
-            QuickMenuAction("Nilai", Icons.Rounded.CheckCircle, onOpenNilai),
+            QuickMenuAction("Tugas", Lucide.NotebookPen) { onOpenBelajar("Tugas") },
+            QuickMenuAction("Materi", Lucide.BookText) { onOpenBelajar("Materi") },
+            QuickMenuAction("Kuis", Lucide.ListChecks) { onOpenBelajar("Kuis") },
+            QuickMenuAction("Hafalan", Lucide.BookOpen, onOpenHafalan),
+            QuickMenuAction("Presensi", Lucide.CalendarCheck) { attendanceOpen = true },
+            QuickMenuAction("Nilai", Lucide.Award, onOpenNilai),
         ),
     )
 
     Spacer(Modifier.height(14.dp))
     QCard {
-        CardHeader(Icons.Rounded.DateRange, "Jadwal bimbingan") {
+        CardHeader(Lucide.CalendarClock, "Jadwal bimbingan") {
             GenderBadge(Sample.myGender ?: p.student.gender)
             if (bookedSlot != null) {
                 Spacer(Modifier.width(6.dp))
@@ -136,7 +139,7 @@ fun MahasiswaBerandaScreen(
     Spacer(Modifier.height(14.dp))
     if (nextTask != null) {
         QCard {
-            CardHeader(Icons.AutoMirrored.Rounded.List, "Tugas terdekat") {
+            CardHeader(Lucide.NotebookPen, "Tugas terdekat") {
                 StatusPill(nextTask.dueNote, Tone.WARNING)
             }
             Spacer(Modifier.height(8.dp))
@@ -357,7 +360,7 @@ fun MahasiswaBerandaScreen(
                 )
                 Spacer(Modifier.width(6.dp))
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    imageVector = Lucide.ChevronRight,
                     contentDescription = null,
                     tint = cs.onSurfaceVariant,
                     modifier = Modifier.size(18.dp),
@@ -373,7 +376,7 @@ fun MahasiswaBerandaScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
+                    imageVector = Lucide.CircleCheck,
                     contentDescription = null,
                     tint = ext.statusVerified.onContainer,
                     modifier = Modifier.size(18.dp),
