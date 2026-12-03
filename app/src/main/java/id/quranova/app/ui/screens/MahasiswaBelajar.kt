@@ -61,6 +61,7 @@ import id.quranova.app.data.RepoWrite
 import id.quranova.app.data.Sample
 import id.quranova.app.data.Surah
 import id.quranova.app.data.Sync
+import id.quranova.app.data.friendlyMessage
 import id.quranova.app.ui.components.DividerLine
 import id.quranova.app.ui.components.EmptyFrame
 import id.quranova.app.ui.components.FilterChips
@@ -683,7 +684,7 @@ private fun SetoranDialog(
                 pickedMime = mime
                 error = null
             }
-        }.onFailure { error = it.message ?: "Gagal membaca berkas" }
+        }.onFailure { error = it.friendlyMessage("Gagal membaca berkas video. Silakan pilih berkas lain.") }
     }
 
     val pickVideo = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -873,7 +874,7 @@ private fun AssignmentDialog(
                     pickedMime = resolver.getType(uri) ?: "application/octet-stream"
                     fileError = null
                 }
-            }.onFailure { fileError = it.message ?: "Gagal membaca berkas" }
+            }.onFailure { fileError = it.friendlyMessage("Gagal membaca berkas. Silakan pilih berkas lain.") }
         }
     }
 

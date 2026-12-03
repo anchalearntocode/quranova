@@ -118,7 +118,7 @@ object AuthRepository {
             this.password = password
         }
         requireProfile().also { saveCachedProfile(it) }
-    }
+    }.mapFriendlyError("Gagal masuk. Periksa email dan kata sandi Anda.")
 
     suspend fun signUpStudent(
         nim: String,
@@ -142,7 +142,7 @@ object AuthRepository {
             ),
         )
         requireProfile().also { saveCachedProfile(it) }
-    }
+    }.mapFriendlyError("Pendaftaran gagal. Pastikan NIM terdaftar di whitelist Dosen.")
 
     /**
      * Memulihkan sesi tersimpan dari cache perangkat agar pengguna tidak perlu login berulang kali.

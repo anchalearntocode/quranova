@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.sp
 import id.quranova.app.R
 import id.quranova.app.data.AuthRepository
 import id.quranova.app.data.Profile
+import id.quranova.app.data.friendlyMessage
 import id.quranova.app.ui.theme.HeroChipBg
 import id.quranova.app.ui.theme.HeroOnDarkPrimary
 import id.quranova.app.ui.theme.HeroOnDarkSecondary
@@ -492,24 +493,38 @@ private fun AuthFormScreen(
 
     fun submit() {
         error = null
-        if (email.isBlank() || password.isBlank()) {
+        val cleanEmail = email.trim()
+        if (cleanEmail.isBlank() || password.isBlank()) {
             error = "Email dan kata sandi wajib diisi."
             return
         }
-        if (isRegister && (nim.isBlank() || name.isBlank())) {
-            error = "NIM dan nama lengkap wajib diisi."
+        if (!cleanEmail.contains('@') || !cleanEmail.substringAfter('@').contains('.')) {
+            error = "Format email tidak valid. Contoh: nama@pnup.ac.id"
             return
+        }
+        if (isRegister) {
+            if (nim.isBlank() || name.isBlank()) {
+                error = "NIM dan nama lengkap wajib diisi."
+                return
+            }
+            if (password.length < 6) {
+                error = "Kata sandi minimal 6 karakter."
+                return
+            }
         }
         busy = true
         scope.launch {
             val result = if (isRegister) {
-                AuthRepository.signUpStudent(nim, name, email, password)
+                AuthRepository.signUpStudent(nim, name, cleanEmail, password)
             } else {
-                AuthRepository.signIn(email, password)
+                AuthRepository.signIn(cleanEmail, password)
             }
             busy = false
             result.onSuccess(onSignedIn).onFailure {
-                error = it.message?.take(180) ?: "Gagal terhubung ke server."
+                error = it.friendlyMessage(
+                    if (isRegister) "Pendaftaran gagal. Silakan periksa data Anda."
+                    else "Email atau kata sandi salah. Silakan coba lagi.",
+                )
             }
         }
     }
