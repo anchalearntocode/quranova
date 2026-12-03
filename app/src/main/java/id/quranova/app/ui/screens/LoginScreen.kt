@@ -725,19 +725,6 @@ private fun AuthFormScreen(
                             enabled = !busy,
                             onClick = { if (!busy) submit() },
                         )
-
-                        Spacer(Modifier.height(18.dp))
-                        Text(
-                            text = if (registerMode) {
-                                "Akun baru otomatis berperan sebagai Mahasiswa; peran lain diatur Admin."
-                            } else {
-                                "Sesi login tersimpan otomatis agar Anda tidak perlu masuk berulang kali."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
                     }
                 }
             }
