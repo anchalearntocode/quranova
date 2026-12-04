@@ -2,6 +2,7 @@ package id.quranova.app.data
 
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
@@ -102,6 +103,7 @@ private data class AssignmentInsert(
     val instructions: String,
     @SerialName("submission_type") val submissionType: String = "BOTH",
     @SerialName("due_date") val dueDate: String,
+    val links: List<String> = emptyList(),
 )
 
 @Serializable
@@ -164,6 +166,34 @@ private data class QuizAttemptInsert(
 )
 
 @Serializable
+data class WhitelistInsert(
+    val nim: String,
+    @SerialName("student_name") val name: String,
+    @SerialName("class_id") val classId: Long,
+    @SerialName("assigned_group_id") val groupId: Long?,
+    val gender: String,
+    @SerialName("added_by_user_id") val addedByUserId: Long,
+)
+
+@Serializable
+private data class DosenInsert(
+    @SerialName("full_name") val fullName: String,
+    val email: String,
+    @SerialName("nim_nip") val nimNip: String?,
+    val role: String,
+    @SerialName("is_active") val isActive: Boolean,
+)
+
+@Serializable
+private data class NimRow(val nim: String)
+
+@Serializable
+private data class UserIdRow(val id: Long)
+
+@Serializable
+private data class GroupGenderRow(val id: Long, val gender: String)
+
+@Serializable
 data class QuizSnapshotQuestion(
     val t: String,
     val o: List<String>,
@@ -185,7 +215,19 @@ internal fun decodeQuizSnapshot(description: String?): List<QuizQuestion> {
 private fun safeName(fileName: String): String =
     fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60)
 
+private fun materialPath(fileUrl: String): String? {
+    val marker = "/object/public/materials/"
+    return if (fileUrl.contains(marker)) fileUrl.substringAfter(marker) else null
+}
+
 private fun nowIso(): String = Instant.now().toString()
+
+/** Buang URL/header/token dari pesan error RPC; sisakan kalimat pesan server. */
+private fun <T> Result<T>.mapRpcError(): Result<T> = recoverCatching { e ->
+    val raw = e.message.orEmpty()
+    val first = raw.substringBefore("\nURL:").substringBefore("URL:").trim()
+    throw IllegalStateException(first.ifBlank { "Permintaan ditolak server." })
+}
 
 object RepoWrite {
     private fun db() = Cloud.client
@@ -220,6 +262,54 @@ object RepoWrite {
                 fileUrl = url,
             ),
         )
+    }
+
+    suspend fun updateMaterial(
+        materialId: Long,
+        groupId: Long,
+        title: String,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): Result<Unit> = runCatching {
+        val bucket = db().storage.from("materials")
+        val path = "g$groupId/m-${System.currentTimeMillis()}-${safeName(fileName)}"
+        bucket.upload(path, bytes) {
+            upsert = true
+            contentType = mime.let { io.ktor.http.ContentType.parse(it) }
+        }
+        val url = bucket.publicUrl(path)
+        db().from("learning_materials").update({
+            set("title", title.ifBlank { fileName })
+            set("file_storage_url", url)
+        }) {
+            filter { eq("id", materialId) }
+        }
+        val oldPath = (Live.materials.firstOrNull { it.id == materialId }?.url).let { old ->
+            old?.let { materialPath(it) }
+        }
+        if (oldPath != null) {
+            runCatching { bucket.delete(oldPath) }
+        }
+    }
+
+    suspend fun deleteMaterial(materialId: Long): Result<Unit> = runCatching {
+        val oldPath = (Live.materials.firstOrNull { it.id == materialId }?.url).let { old ->
+            old?.let { materialPath(it) }
+        }
+        runCatching {
+            db().from("learning_materials").delete { filter { eq("id", materialId) } }
+        }.getOrElse { e ->
+            val msg = e.message.orEmpty()
+            if (msg.contains("23503") || msg.contains("foreign key", ignoreCase = true)) {
+                error("MATERI_DIPAKAI_TUGAS")
+            } else {
+                throw e
+            }
+        }
+        if (oldPath != null) {
+            runCatching { db().storage.from("materials").delete(oldPath) }
+        }
     }
 
     suspend fun uploadAssignmentFile(
@@ -558,6 +648,143 @@ object RepoWrite {
         Unit
     }
 
+    suspend fun findExistingNims(nims: List<String>): Result<Set<String>> = runCatching {
+        if (nims.isEmpty()) return@runCatching emptySet()
+        val result = db().from("nim_whitelists").select(
+            columns = Columns.list("nim"),
+        ) {
+            filter { isIn("nim", nims) }
+        }
+        result.decodeList<NimRow>().map { it.nim }.toSet()
+    }
+
+    suspend fun adminInsertWhitelistRows(
+        rows: List<WhitelistInsert>,
+        onChunk: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): Result<Int> = runCatching {
+        var inserted = 0
+        rows.chunked(50).forEachIndexed { index, chunk ->
+            db().from("nim_whitelists").insert(chunk)
+            inserted += chunk.size
+            onChunk(inserted, rows.size)
+        }
+        inserted
+    }
+
+    suspend fun adminCreateDosen(
+        fullName: String,
+        email: String,
+        nimNip: String?,
+    ): Result<Long> = runCatching {
+        val inserted = db().from("users").insert(
+            DosenInsert(
+                fullName = fullName.trim(),
+                email = email.trim(),
+                nimNip = nimNip?.trim()?.ifBlank { null },
+                role = "DOSEN",
+                isActive = true,
+            ),
+        ) {
+            select()
+        }
+        inserted.decodeSingle<UserDto>().id
+    }
+
+    suspend fun adminUpdateAccount(
+        userId: Long,
+        fullName: String,
+        nimNip: String?,
+        phone: String?,
+        gender: String?,
+        role: String,
+    ): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_update_account",
+            buildJsonObject {
+                put("p_user_id", userId)
+                put("p_full_name", fullName.trim())
+                put("p_nim_nip", nimNip)
+                put("p_phone", phone)
+                put("p_gender", gender)
+                put("p_role", role)
+            },
+        )
+        Unit
+    }.mapRpcError()
+
+    suspend fun adminDeleteAccount(userId: Long): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_delete_account",
+            buildJsonObject { put("p_user_id", userId) },
+        )
+        Unit
+    }.mapRpcError()
+
+    suspend fun adminDeleteClass(classId: Long, confirmCode: String): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_delete_class",
+            buildJsonObject {
+                put("p_class_id", classId)
+                put("p_confirm_code", confirmCode)
+            },
+        )
+        Unit
+    }.mapRpcError()
+
+    suspend fun findUserConflicts(email: String, nimNip: String?): Result<Pair<Boolean, Boolean>> = runCatching {
+        val byEmail = db().from("users").select(Columns.list("id")) {
+            filter { eq("email", email.trim()) }
+        }.decodeList<UserIdRow>().isNotEmpty()
+
+        val byNip = if (nimNip.isNullOrBlank()) false else {
+            db().from("users").select(Columns.list("id")) {
+                filter { eq("nim_nip", nimNip.trim()) }
+            }.decodeList<UserIdRow>().isNotEmpty()
+        }
+        byEmail to byNip
+    }
+
+    /** Kelompok kelas untuk gender tertentu (untuk memindah assigned_group_id saat gender berubah). */
+    suspend fun groupIdForGender(classId: Long, gender: String): Result<Long?> = runCatching {
+        val rows = db().from("class_groups").select(Columns.list("id", "gender")) {
+            filter { eq("class_id", classId) }
+        }.decodeList<GroupGenderRow>()
+        rows.firstOrNull { it.gender == gender }?.id
+    }
+
+    /**
+     * Update satu baris whitelist. Untuk baris belum terdaftar boleh ubah nim/nama/gender;
+     * untuk baris terdaftar/PJ hanya nama. Perubahan NIM dilakukan atomik dalam satu update.
+     */
+    suspend fun adminUpdateWhitelist(
+        oldNim: String,
+        newNim: String,
+        name: String,
+        gender: String,
+        newGroupId: Long?,
+        canChangeIdentity: Boolean,
+    ): Result<Unit> = runCatching {
+        db().from("nim_whitelists").update({
+            set("student_name", name.trim())
+            if (canChangeIdentity) {
+                set("nim", newNim.trim())
+                set("gender", gender)
+                if (newGroupId != null) set("assigned_group_id", newGroupId)
+            }
+        }) {
+            filter { eq("nim", oldNim) }
+        }
+        Unit
+    }
+
+    /** Hapus satu baris whitelist berdasarkan NIM (hanya untuk baris belum terdaftar & bukan PJ). */
+    suspend fun adminDeleteWhitelist(nim: String): Result<Unit> = runCatching {
+        db().from("nim_whitelists").delete {
+            filter { eq("nim", nim) }
+        }
+        Unit
+    }
+
     // --- Aksi Dosen ---
 
     suspend fun dosenVerifyWhitelist(nim: String): Result<Unit> = writeCatching {
@@ -619,7 +846,11 @@ object RepoWrite {
         title: String,
         instructions: String,
         dueIso: String,
+        links: List<String> = emptyList(),
     ): Result<Unit> = writeCatching {
+        val cleanLinks = links
+            .map { it.trim() }
+            .filter { it.startsWith("http://") || it.startsWith("https://") }
         db().from("assignments").insert(
             AssignmentInsert(
                 groupId = groupId,
@@ -627,6 +858,7 @@ object RepoWrite {
                 title = title.trim(),
                 instructions = instructions.trim(),
                 dueDate = dueIso,
+                links = cleanLinks,
             ),
         )
     }

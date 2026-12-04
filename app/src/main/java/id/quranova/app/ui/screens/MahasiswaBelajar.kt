@@ -863,6 +863,36 @@ private fun AssignmentDialog(
         Text(assignment.title, fontSize = 22.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
         Spacer(Modifier.height(10.dp))
         Text(assignment.instructions, fontSize = 14.sp, lineHeight = 21.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        if (assignment.links.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text("Tautan tugas", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            assignment.links.forEachIndexed { index, link ->
+                if (index > 0) Spacer(Modifier.height(8.dp))
+                QCard(padding = 14) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Tautan ${index + 1}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                link,
+                                fontSize = 13.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextAction("Buka", onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+                            }.onFailure {
+                                Toast.makeText(context, "Tidak ada aplikasi pembuka", Toast.LENGTH_SHORT).show()
+                            }
+                        })
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
         if (already) {
             Row(verticalAlignment = Alignment.CenterVertically) {

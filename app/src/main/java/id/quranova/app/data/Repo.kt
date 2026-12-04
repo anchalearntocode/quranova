@@ -63,6 +63,7 @@ data class AssignmentDto(
     val instructions: String,
     @SerialName("submission_type") val submissionType: String = "BOTH",
     @SerialName("due_date") val dueDate: String,
+    val links: List<String> = emptyList(),
 )
 
 @Serializable

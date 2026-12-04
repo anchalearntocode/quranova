@@ -4,10 +4,14 @@ import android.content.Context
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.rpc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Serializable
 private data class UserRow(
@@ -18,15 +22,6 @@ private data class UserRow(
     @SerialName("phone_number") val phone: String? = null,
     val role: String,
     val gender: String? = null,
-)
-
-@Serializable
-private data class NewStudent(
-    @SerialName("auth_user_id") val authUserId: String,
-    @SerialName("nim_nip") val nimNip: String,
-    @SerialName("full_name") val fullName: String,
-    val email: String,
-    val role: String = "MAHASISWA",
 )
 
 @Serializable
@@ -127,20 +122,21 @@ object AuthRepository {
         password: String,
     ): Result<Profile> = runCatching {
         Cloud.client.auth.awaitInitialization()
-        Cloud.client.auth.signUpWith(Email) {
-            this.email = email.trim()
+        // Akun dibuat server-side lewat RPC (langsung terkonfirmasi) agar tidak
+        // bergantung pada pengiriman email konfirmasi Supabase yang ber-rate-limit.
+        val createdEmail = Cloud.client.postgrest.rpc(
+            "register_student_whitelist",
+            buildJsonObject {
+                put("p_nim", nim.trim())
+                put("p_full_name", name.trim())
+                put("p_password", password)
+            },
+        ).decodeAs<String>()
+        // Setelah akun dibuat, langsung masuk memakai email + kata sandi tersebut.
+        Cloud.client.auth.signInWith(Email) {
+            this.email = createdEmail.ifBlank { email.trim() }
             this.password = password
         }
-        val uid = Cloud.client.auth.currentUserOrNull()?.id
-            ?: error("Akun dibuat. Konfirmasi email Anda, lalu masuk.")
-        Cloud.client.from("users").insert(
-            NewStudent(
-                authUserId = uid,
-                nimNip = nim.trim(),
-                fullName = name.trim(),
-                email = email.trim(),
-            ),
-        )
         requireProfile().also { saveCachedProfile(it) }
     }.mapFriendlyError("Pendaftaran gagal. Pastikan NIM terdaftar di whitelist Dosen.")
 
