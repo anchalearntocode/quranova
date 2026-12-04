@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.quranova.app.data.Gender
 import id.quranova.app.data.Live
+import id.quranova.app.data.PendingSubmission
 import id.quranova.app.data.Progress
 import id.quranova.app.data.QuestionItem
 import id.quranova.app.data.Quiz
@@ -643,9 +645,16 @@ fun DosenBankSoalScreen(classShort: String, groupIdOverride: Long? = null) {
     val context = LocalContext.current
     var tab by remember { mutableStateOf("Semua") }
     val questions = Sample.questionBank
-    val quizzes = Sample.quizzes
+    val assignments = Sample.assignments
+    val groupStudents = Sample.progress.filter { it.student.group == classShort }
+    val p = Sample.progress.filter { it.student.group == classShort }.ifEmpty { Sample.progress }
+    val missing = p.filter { it.tugasDone < it.tugasTotal }
+    val submittedCount = (p.size - missing.size).coerceAtLeast(0)
     var addQuestion by remember { mutableStateOf(false) }
     var createQuiz by remember { mutableStateOf(false) }
+    var createTask by remember { mutableStateOf(false) }
+    var gradeSub by remember { mutableStateOf<PendingSubmission?>(null) }
+    var gradeBusy by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
 
     val topics = listOf("Semua") + questions.map { it.topic }.distinct()
@@ -653,68 +662,91 @@ fun DosenBankSoalScreen(classShort: String, groupIdOverride: Long? = null) {
     val active = questions.count { it.active }
     val topTopic = questions.groupBy { it.topic }.map { it.key to it.value.size }.maxByOrNull { it.second }
 
-    PageHead("Bank soal & kuis", "$classShort · ${questions.size} soal · $active aktif")
-    Text(
-        if (topTopic != null) {
-            "Topik terbanyak: ${topTopic.first} (${topTopic.second} soal). Kuis disusun Pementor dari soal aktif lalu dikoreksi otomatis."
-        } else {
-            "Kuis disusun Pementor dari soal aktif lalu dikoreksi otomatis."
-        },
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    PageHead("Bank soal", "$classShort · ${questions.size} soal · $active aktif")
+    if (topTopic != null) {
+        Spacer(Modifier.height(8.dp))
+        InfoLine("Topik terbanyak: ${topTopic.first} (${topTopic.second} soal).")
+    }
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     val distTopics = questions.groupBy { it.topic }.map { it.key to it.value.size }.sortedByDescending { it.second }
     if (distTopics.isEmpty()) {
         EmptyFrame("Belum ada soal pada bank soal")
     } else {
         QCard {
-            DistributionBars(distTopics)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DistributionBars(distTopics)
+            }
         }
     }
 
-    SectionHead("Kuis")
-    if (quizzes.isEmpty()) {
-        EmptyFrame("Belum ada kuis untuk kelompok ini")
+    SectionHead("Tugas aktif")
+    if (assignments.isEmpty()) {
+        EmptyFrame("Belum ada tugas aktif pada kelompok $classShort.")
+    } else {
+        Spacer(Modifier.height(8.dp))
+        InfoLine(
+            when {
+                missing.isEmpty() -> "Seluruh ${p.size} mahasiswa sudah mengumpulkan tugas."
+                else -> "$submittedCount dari ${p.size} tugas terkumpul. Belum mengirim: " +
+                    missing.joinToString(", ") { it.student.name.substringBefore(' ') } + "."
+            },
+        )
+        Spacer(Modifier.height(12.dp))
+        assignments.forEach { task ->
+            ActiveTaskCard(task, groupStudents.size)
+        }
+    }
+
+    SectionHead("Menunggu penilaian")
+    val pendingSubs = Sample.pendingSubmissions
+    if (pendingSubs.isEmpty()) {
+        EmptyFrame("Tidak ada tugas menunggu penilaian.")
     } else {
         QCard(padding = 0) {
             Column {
-                quizzes.forEachIndexed { index, quiz ->
+                pendingSubs.forEachIndexed { index, s ->
                     if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Column(Modifier.weight(1f)) {
-                            Text(quiz.title, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                            Text(s.studentName, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
-                            Text("${quiz.window} · ${quiz.durationMin} menit · satu kali", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "${s.assignmentTitle} · v${s.version} · ${s.submittedAt}",
+                                fontSize = 11.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        StatusPill(if (quiz.done) "Selesai" else "Terjadwal", if (quiz.done) Tone.POSITIVE else Tone.NEUTRAL)
+                        TextAction("Beri nilai", onClick = { gradeSub = s })
                     }
                 }
             }
         }
     }
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PrimaryButton("Tambah soal", onClick = { addQuestion = true }, modifier = Modifier.weight(1f))
         Spacer(Modifier.width(8.dp))
-        SecondaryButton("Buat kuis", onClick = { createQuiz = true }, modifier = Modifier.weight(1f))
+        SecondaryButton("Buat tugas", onClick = { createTask = true }, modifier = Modifier.weight(1f))
     }
 
     Spacer(Modifier.height(18.dp))
     FilterChips(topics, tab, { tab = it })
-    Spacer(Modifier.height(6.dp))
+    Spacer(Modifier.height(10.dp))
     QCard(padding = 0) {
         Column {
             filtered.forEachIndexed { index, item ->
                 if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(item.topic, fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(3.dp))
+                        TopicTag(item.topic)
+                        Spacer(Modifier.height(6.dp))
                         Text(item.question, fontSize = 13.sp, lineHeight = 18.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                     }
                     Spacer(Modifier.width(10.dp))
@@ -732,13 +764,7 @@ fun DosenBankSoalScreen(classShort: String, groupIdOverride: Long? = null) {
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "Soal nonaktif tidak dipakai saat menyusun kuis baru.",
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Spacer(Modifier.height(12.dp))
 
     if (addQuestion) {
         AddQuestionDialog(
@@ -802,6 +828,63 @@ fun DosenBankSoalScreen(classShort: String, groupIdOverride: Long? = null) {
                             Toast.makeText(context, it.message ?: "Gagal membuat kuis", Toast.LENGTH_LONG).show()
                         }
                         busy = false
+                    }
+                }
+            },
+        )
+    }
+    if (createTask) {
+        CreateTaskDialog(
+            onClose = { if (!busy) createTask = false },
+            onSave = { assignment ->
+                val profile = Live.profile
+                val gid = groupIdOverride ?: Live.myGroupId
+                if (profile == null || gid == null) {
+                    Toast.makeText(context, "Masuk sebagai Pementor untuk menerbitkan tugas", Toast.LENGTH_LONG).show()
+                } else if (!busy) {
+                    busy = true
+                    scope.launch {
+                        RepoWrite.createAssignment(
+                            groupId = gid,
+                            mentorId = profile.id,
+                            title = assignment.title,
+                            instructions = assignment.instructions,
+                            dueIso = dueIsoFrom(assignment.due),
+                            links = assignment.links,
+                        ).onSuccess {
+                            Sync.refresh(profile)
+                            createTask = false
+                            Toast.makeText(context, "Tugas diterbitkan", Toast.LENGTH_SHORT).show()
+                        }.onFailure {
+                            Toast.makeText(context, it.message ?: "Gagal menerbitkan tugas", Toast.LENGTH_LONG).show()
+                        }
+                        busy = false
+                    }
+                }
+            },
+        )
+    }
+    gradeSub?.let { sub ->
+        GradeSubmissionDialog(
+            item = sub,
+            busy = gradeBusy,
+            onClose = { if (!gradeBusy) gradeSub = null },
+            onSave = { score, feedback ->
+                val profile = Live.profile
+                if (profile == null) {
+                    Toast.makeText(context, "Masuk sebagai Pementor untuk menilai", Toast.LENGTH_LONG).show()
+                } else if (!gradeBusy) {
+                    gradeBusy = true
+                    scope.launch {
+                        RepoWrite.gradeSubmission(sub.id, score, feedback, profile.id)
+                            .onSuccess {
+                                Sync.refresh(profile)
+                                gradeSub = null
+                            }
+                            .onFailure {
+                                Toast.makeText(context, it.message ?: "Gagal menyimpan nilai", Toast.LENGTH_LONG).show()
+                            }
+                        gradeBusy = false
                     }
                 }
             },

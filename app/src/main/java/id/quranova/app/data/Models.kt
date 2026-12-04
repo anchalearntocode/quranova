@@ -25,6 +25,7 @@ data class User(
 )
 
 data class ClassInfo(
+    val id: Long = 0,
     val code: String,
     val short: String,
     val name: String,
@@ -174,6 +175,7 @@ data class AttendanceSession(
 )
 
 data class Material(
+    val id: Long = 0,
     val meeting: Int,
     val title: String,
     val summary: String,
@@ -195,6 +197,8 @@ data class Assignment(
     val feedback: String? = null,
     val summary: String? = null,
     val fileUrl: String? = null,
+    val links: List<String> = emptyList(),
+    val collected: Int = 0,
 )
 
 data class QuizQuestion(
@@ -292,6 +296,7 @@ data class WhitelistEntry(
     val registered: Boolean,
     val isPj: Boolean = false,
     val classCode: String = "",
+    val classId: Long? = null,
     val groupName: String? = null,
     val verified: Boolean = false,
     val userId: Long? = null,
