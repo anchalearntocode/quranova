@@ -9,7 +9,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:label="QURANOVA"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Theme.Quranova">
         <activity
             android:name=".MainActivity"
             android:exported="true"

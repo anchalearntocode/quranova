@@ -27,7 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Menu
-import androidx.compose.material.icons.rounded.Settings
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Settings
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -170,14 +171,10 @@ fun QTopBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.logo_quranova_mark),
+                    painter = painterResource(id = R.drawable.logo_quranova_white),
                     contentDescription = "Logo QURANOVA",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(HeroOnDarkPrimary)
-                        .border(1.5.dp, HeroOnDarkPrimary.copy(alpha = 0.35f), CircleShape),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(46.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(
@@ -215,18 +212,13 @@ fun QTopBar(
                         }
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(HeroChipBg)
-                        .border(1.dp, HeroOnDarkPrimary.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
-                        .clickable(onClick = onMenu),
-                    contentAlignment = Alignment.Center,
+                Spacer(Modifier.width(6.dp))
+                IconButton(
+                    onClick = onMenu,
+                    modifier = Modifier.size(44.dp),
                 ) {
                     Icon(
-                        Icons.Rounded.Settings,
+                        Lucide.Settings,
                         contentDescription = "Buka menu",
                         tint = HeroOnDarkPrimary,
                         modifier = Modifier.size(22.dp),

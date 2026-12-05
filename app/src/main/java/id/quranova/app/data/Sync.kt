@@ -492,7 +492,7 @@ object Sync {
         )
         Live.synced = true
     }.onFailure { e ->
-        Live.lastError = e.message ?: "Gagal memuat data"
+        Live.lastError = e.friendlyMessage("Gagal memuat data dari server. Tarik ke bawah untuk mencoba lagi.")
     }.also {
         Live.syncing = false
     }

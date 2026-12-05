@@ -68,6 +68,7 @@ import id.quranova.app.data.RepoWrite
 import id.quranova.app.data.Sample
 import id.quranova.app.data.Surah
 import id.quranova.app.data.Sync
+import id.quranova.app.data.friendlyMessage
 import id.quranova.app.ui.components.DividerLine
 import id.quranova.app.ui.components.EmptyFrame
 import id.quranova.app.ui.components.FilterChips
@@ -534,7 +535,7 @@ fun MentorForumScreen(groupName: String) {
                 pickedName = name
                 pickedBytes = bytes
                 pickedMime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-            }.onFailure { uploadError = it.message }
+            }.onFailure { uploadError = it.friendlyMessage("Gagal membaca berkas. Silakan pilih berkas lain.") }
         }
     }
     val editPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +39,11 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
+import com.composables.icons.lucide.Award
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.BookText
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.Lucide
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -87,10 +93,10 @@ import id.quranova.app.ui.theme.QTheme
 data class ScreenDef(val key: String, val label: String, val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val mahasiswaScreens = listOf(
-    ScreenDef("beranda", "Beranda", "Beranda", Icons.Rounded.Home),
-    ScreenDef("belajar", "Belajar", "Materi & tugas", Icons.AutoMirrored.Rounded.List),
-    ScreenDef("hafalan", "Hafalan", "Hafalan wajib", Icons.Rounded.Star),
-    ScreenDef("nilai", "Nilai", "Nilai saya", Icons.Rounded.CheckCircle),
+    ScreenDef("beranda", "Beranda", "Beranda", Lucide.House),
+    ScreenDef("belajar", "Belajar", "Materi & tugas", Lucide.BookText),
+    ScreenDef("hafalan", "Hafalan", "Hafalan wajib", Lucide.BookOpen),
+    ScreenDef("nilai", "Nilai", "Nilai saya", Lucide.Award),
 )
 
 private val pjScreens = listOf(
@@ -332,12 +338,7 @@ fun QuranovaApp(
                             )
                         }
                     }
-                    Text(
-                        "QURANOVA LMS · v0.1",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 28.dp, bottom = 24.dp),
-                    )
+                    Spacer(Modifier.height(24.dp))
                 }
                 }
                 }
