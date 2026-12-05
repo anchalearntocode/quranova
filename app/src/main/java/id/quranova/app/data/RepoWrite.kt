@@ -728,6 +728,32 @@ object RepoWrite {
         Unit
     }.mapRpcError()
 
+    suspend fun adminUpdateGroup(
+        groupId: Long,
+        groupName: String,
+        targetMeetings: Int,
+        combined: Boolean,
+    ): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_update_group",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_group_name", groupName.trim())
+                put("p_target_meetings", targetMeetings)
+                put("p_combined", combined)
+            },
+        )
+        Unit
+    }.mapRpcError()
+
+    suspend fun adminDeleteGroup(groupId: Long): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_delete_group",
+            buildJsonObject { put("p_group_id", groupId) },
+        )
+        Unit
+    }.mapRpcError()
+
     suspend fun findUserConflicts(email: String, nimNip: String?): Result<Pair<Boolean, Boolean>> = runCatching {
         val byEmail = db().from("users").select(Columns.list("id")) {
             filter { eq("email", email.trim()) }

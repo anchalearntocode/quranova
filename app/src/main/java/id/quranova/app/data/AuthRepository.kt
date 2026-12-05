@@ -32,6 +32,62 @@ data class Profile(
 )
 
 object AuthRepository {
+    private const val PREFS_NAME = "quranova_profile_cache"
+
+    @Volatile private var appContext: android.content.Context? = null
+    @Volatile private var cachedProfile: Profile? = null
+
+    /** Dipanggil sekali di Application/Activity agar profil terakhir bisa tampil instan saat startup. */
+    fun init(context: android.content.Context) {
+        appContext = context.applicationContext
+        cachedProfile = readCachedProfile()
+    }
+
+    /** Profil cache terakhir (bisa null). Dipakai untuk render awal sebelum sesi diverifikasi. */
+    fun loadCachedProfile(): Profile? = cachedProfile
+
+    private fun readCachedProfile(): Profile? {
+        val prefs = appContext
+            ?.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            ?: return null
+        val id = prefs.getLong("id", -1L)
+        if (id <= 0L) return null
+        val roleName = prefs.getString("role", null) ?: return null
+        val role = Role.entries.firstOrNull { it.name == roleName } ?: return null
+        val gender = prefs.getString("gender", null)
+            ?.let { g -> Gender.entries.firstOrNull { it.name == g } }
+        return Profile(
+            id = id,
+            name = prefs.getString("name", "").orEmpty(),
+            email = prefs.getString("email", "").orEmpty(),
+            nim = prefs.getString("nim", null),
+            phone = prefs.getString("phone", null),
+            role = role,
+            gender = gender,
+        )
+    }
+
+    private fun writeCachedProfile(profile: Profile?) {
+        cachedProfile = profile
+        val prefs = appContext
+            ?.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            ?: return
+        val editor = prefs.edit()
+        if (profile == null) {
+            editor.clear()
+        } else {
+            editor
+                .putLong("id", profile.id)
+                .putString("name", profile.name)
+                .putString("email", profile.email)
+                .putString("nim", profile.nim)
+                .putString("phone", profile.phone)
+                .putString("role", profile.role.name)
+                .putString("gender", profile.gender?.name)
+        }
+        editor.apply()
+    }
+
     suspend fun hasSession(): Boolean = runCatching {
         Cloud.client.auth.currentSessionOrNull() != null
     }.getOrDefault(false)
@@ -72,6 +128,7 @@ object AuthRepository {
 
     suspend fun signOut() {
         runCatching { Cloud.client.auth.signOut() }
+        writeCachedProfile(null)
     }
 
     private suspend fun requireProfile(): Profile {
@@ -81,7 +138,7 @@ object AuthRepository {
             .select { filter { eq("auth_user_id", uid) } }
             .decodeSingleOrNull<UserRow>()
             ?: error("Akun ini belum terdaftar sebagai pengguna QURANOVA.")
-        return Profile(
+        val profile = Profile(
             id = row.id,
             name = row.fullName,
             email = row.email,
@@ -90,5 +147,7 @@ object AuthRepository {
             role = Role.entries.firstOrNull { it.name == row.role } ?: Role.MAHASISWA,
             gender = Gender.entries.firstOrNull { it.name == row.gender },
         )
+        writeCachedProfile(profile)
+        return profile
     }
 }

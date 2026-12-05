@@ -130,6 +130,7 @@ object Sync {
                 combined = g.combined,
                 classCode = classes.firstOrNull { it.id == g.classId }?.let { shortClass(it.code) } ?: "",
                 classId = g.classId,
+                target = g.target,
             )
         }
         Live.mentorGroups = Live.groups
