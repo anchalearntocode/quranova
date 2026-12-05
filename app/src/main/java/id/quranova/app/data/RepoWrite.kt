@@ -232,6 +232,9 @@ private fun <T> Result<T>.mapRpcError(): Result<T> = recoverCatching { e ->
 object RepoWrite {
     private fun db() = Cloud.client
 
+    private inline fun <T> writeCatching(block: () -> T): Result<T> =
+        runCatching(block).mapFriendlyError("Gagal menyimpan perubahan. Silakan coba lagi.")
+
     suspend fun uploadMaterial(
         groupId: Long,
         mentorId: Long,
@@ -241,7 +244,7 @@ object RepoWrite {
         bytes: ByteArray,
         fileName: String,
         mime: String,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         val bucket = db().storage.from("materials")
         val path = "g$groupId/m$meeting-${System.currentTimeMillis()}-${safeName(fileName)}"
         bucket.upload(path, bytes) {
@@ -315,7 +318,7 @@ object RepoWrite {
         bytes: ByteArray,
         fileName: String,
         mime: String,
-    ): Result<String> = runCatching {
+    ): Result<String> = writeCatching {
         val bucket = db().storage.from("submissions")
         val path = "a$assignmentId/u$studentId-${System.currentTimeMillis()}-${safeName(fileName)}"
         bucket.upload(path, bytes) {
@@ -330,7 +333,7 @@ object RepoWrite {
         studentId: Long,
         summary: String,
         fileUrl: String? = null,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         val existing = db().from("assignment_submissions").select {
             filter {
                 eq("assignment_id", assignmentId)
@@ -360,7 +363,7 @@ object RepoWrite {
         score: Double,
         feedback: String?,
         mentorId: Long,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("assignment_submissions").update({
             set("score", score)
             set("mentor_feedback", feedback)
@@ -376,7 +379,7 @@ object RepoWrite {
         studentId: Long,
         status: String,
         notes: String?,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("attendance_records").upsert(
             AttendanceUpsert(sessionId, studentId, status, notes),
         ) { onConflict = "session_id,student_id" }
@@ -388,7 +391,7 @@ object RepoWrite {
         meetingNumber: Int,
         isoDate: String,
         topic: String,
-    ): Result<Long> = runCatching {
+    ): Result<Long> = writeCatching {
         val inserted = db().from("attendance_sessions").insert(
             SessionInsert(
                 groupId = groupId,
@@ -406,7 +409,7 @@ object RepoWrite {
         classId: Long,
         groupId: Long,
         score: Double,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("student_final_grades").upsert(
             MentorScoreUpsert(
                 studentId = studentId,
@@ -425,7 +428,7 @@ object RepoWrite {
         score: Double?,
         notes: String?,
         mentorId: Long?,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("memorization_checklists").upsert(
             MemorizationUpsert(
                 studentId = studentId,
@@ -447,7 +450,7 @@ object RepoWrite {
         bytes: ByteArray,
         fileName: String,
         mime: String,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         val bucket = db().storage.from("hafalan")
         val path = "u$studentId/s$surahCatalogId-${System.currentTimeMillis()}-${safeName(fileName)}"
         bucket.upload(path, bytes) {
@@ -473,7 +476,7 @@ object RepoWrite {
         score: Double,
         notes: String?,
         mentorId: Long,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("memorization_checklists").update({
             set("status", if (approve) "LULUS" else "PERLU_PERBAIKAN")
             set("is_passed", approve)
@@ -489,17 +492,17 @@ object RepoWrite {
         }
     }
 
-    suspend fun deleteHafalanVideo(path: String): Result<Unit> = runCatching {
+    suspend fun deleteHafalanVideo(path: String): Result<Unit> = writeCatching {
         db().storage.from("hafalan").delete(path)
     }
 
-    suspend fun bookSlot(slotId: Long, groupId: Long, pjId: Long): Result<Unit> = runCatching {
+    suspend fun bookSlot(slotId: Long, groupId: Long, pjId: Long): Result<Unit> = writeCatching {
         db().from("war_bookings").insert(
             BookingInsert(slotId = slotId, groupId = groupId, pjId = pjId),
         )
     }
 
-    suspend fun cancelBooking(bookingId: Long, reason: String?): Result<Unit> = runCatching {
+    suspend fun cancelBooking(bookingId: Long, reason: String?): Result<Unit> = writeCatching {
         db().from("war_bookings").update({
             set("booking_status", "CANCELLED")
             set("cancelled_at", nowIso())
@@ -517,7 +520,7 @@ object RepoWrite {
         start: String,
         end: String,
         subuh: Boolean,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("mentor_slots").insert(
             SlotInsert(
                 mentorId = mentorId,
@@ -531,11 +534,11 @@ object RepoWrite {
         )
     }
 
-    suspend fun deleteSlot(slotId: Long): Result<Unit> = runCatching {
+    suspend fun deleteSlot(slotId: Long): Result<Unit> = writeCatching {
         db().from("mentor_slots").delete { filter { eq("id", slotId) } }
     }
 
-    suspend fun setSlotStatus(slotId: Long, status: String): Result<Unit> = runCatching {
+    suspend fun setSlotStatus(slotId: Long, status: String): Result<Unit> = writeCatching {
         db().from("mentor_slots").update({ set("status", status) }) {
             filter { eq("id", slotId) }
         }
@@ -546,13 +549,13 @@ object RepoWrite {
         day: Int,
         start: String,
         end: String,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("class_availability").insert(
             AvailabilityInsert(groupId = groupId, day = day, start = start, end = end),
         )
     }
 
-    suspend fun removeAvailability(id: Long): Result<Unit> = runCatching {
+    suspend fun removeAvailability(id: Long): Result<Unit> = writeCatching {
         db().from("class_availability").delete { filter { eq("id", id) } }
     }
 
@@ -566,7 +569,7 @@ object RepoWrite {
         nimNip: String?,
         phone: String?,
         gender: String?,
-    ): Result<Long> = runCatching {
+    ): Result<Long> = writeCatching {
         db().postgrest.rpc(
             "admin_create_account",
             buildJsonObject {
@@ -588,7 +591,7 @@ object RepoWrite {
         year: String,
         dosenId: Long,
         combined: Boolean,
-    ): Result<Long> = runCatching {
+    ): Result<Long> = writeCatching {
         db().postgrest.rpc(
             "admin_create_class",
             buildJsonObject {
@@ -610,7 +613,7 @@ object RepoWrite {
         mentor: Int,
         minSurah: Int,
         siakad: Int,
-    ): Result<Int> = runCatching {
+    ): Result<Int> = writeCatching {
         db().postgrest.rpc(
             "admin_save_weights",
             buildJsonObject {
@@ -631,7 +634,7 @@ object RepoWrite {
         classCode: String,
         gender: String,
         groupName: String?,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().postgrest.rpc(
             "admin_add_whitelist",
             buildJsonObject {
@@ -810,7 +813,7 @@ object RepoWrite {
 
     // --- Aksi Dosen ---
 
-    suspend fun dosenVerifyWhitelist(nim: String): Result<Unit> = runCatching {
+    suspend fun dosenVerifyWhitelist(nim: String): Result<Unit> = writeCatching {
         db().postgrest.rpc(
             "dosen_verify_whitelist",
             buildJsonObject { put("p_nim", nim) },
@@ -818,7 +821,7 @@ object RepoWrite {
         Unit
     }
 
-    suspend fun dosenSetPj(groupId: Long, userId: Long): Result<Unit> = runCatching {
+    suspend fun dosenSetPj(groupId: Long, userId: Long): Result<Unit> = writeCatching {
         db().postgrest.rpc(
             "dosen_set_pj",
             buildJsonObject {
@@ -839,7 +842,7 @@ object RepoWrite {
         val postNotes: String?,
     )
 
-    suspend fun dosenApproveGrades(rows: List<GradeRow>): Result<Int> = runCatching {
+    suspend fun dosenApproveGrades(rows: List<GradeRow>): Result<Int> = writeCatching {
         val payload = buildJsonArray {
             rows.forEach { r ->
                 add(
@@ -870,7 +873,7 @@ object RepoWrite {
         instructions: String,
         dueIso: String,
         links: List<String> = emptyList(),
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         val cleanLinks = links
             .map { it.trim() }
             .filter { it.startsWith("http://") || it.startsWith("https://") }
@@ -895,7 +898,7 @@ object RepoWrite {
         optionC: String,
         optionD: String,
         answer: String,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         db().from("question_bank").insert(
             QuestionInsert(
                 createdBy = createdBy,
@@ -918,7 +921,7 @@ object RepoWrite {
         startIso: String,
         endIso: String,
         questions: List<QuestionItem> = emptyList(),
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         val activeQuestions = questions.filter { it.active }
         val snapshot = if (activeQuestions.isNotEmpty()) {
             QUIZ_SNAPSHOT_PREFIX + snapshotJson.encodeToString(
@@ -961,7 +964,7 @@ object RepoWrite {
         correctCount: Int,
         totalQuestions: Int,
         score: Double,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = writeCatching {
         val arr = JsonArray(answers.map { JsonPrimitive(it) })
         db().from("quiz_attempts").insert(
             QuizAttemptInsert(

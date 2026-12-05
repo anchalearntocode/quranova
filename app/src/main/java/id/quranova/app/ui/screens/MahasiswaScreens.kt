@@ -22,13 +22,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
+import com.composables.icons.lucide.Award
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.BookText
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.ListChecks
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.NotebookPen
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.quranova.app.ui.components.CardHeader
 import androidx.compose.material3.Icon
@@ -58,7 +63,6 @@ import id.quranova.app.ui.components.AttendanceKind
 import id.quranova.app.ui.components.AttendanceStrip
 import id.quranova.app.ui.components.DividerLine
 import id.quranova.app.ui.components.GenderBadge
-import id.quranova.app.ui.components.GradeAMilestoneBanner
 import id.quranova.app.ui.components.HeroScoreCard
 import id.quranova.app.ui.components.PageHead
 import id.quranova.app.ui.components.PrimaryButton
@@ -73,6 +77,7 @@ import id.quranova.app.ui.components.fmt1
 import id.quranova.app.ui.components.fmtScore
 import id.quranova.app.ui.theme.GeistMono
 import id.quranova.app.ui.theme.LocalExtendedColors
+import id.quranova.app.ui.theme.QuranTextStyles
 
 @Composable
 fun MahasiswaBerandaScreen(
@@ -81,12 +86,12 @@ fun MahasiswaBerandaScreen(
     onOpenNilai: () -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
+    val ext = LocalExtendedColors.current
     val p = Sample.myProgress()
     val w = Sample.weights ?: Weights()
     val approved = Sample.myApprovedGrade()
     val score = approved?.score ?: p.recommended(w)
     val letter = approved?.letter ?: p.letter(w)
-    val siakadScore = approved?.siakadContribution ?: p.siakadContribution(w)
     val nextTask = Sample.assignments.firstOrNull { !it.submitted }
     val nextSurah = Sample.surahs.getOrNull(p.surahPassed)
     val myGroup = Sample.myGroupName.ifBlank { p.student.group }
@@ -98,18 +103,18 @@ fun MahasiswaBerandaScreen(
     Spacer(Modifier.height(6.dp))
     MahasiswaQuickMenuGrid(
         items = listOf(
-            QuickMenuAction("Tugas", Icons.Rounded.Edit) { onOpenBelajar("Tugas") },
-            QuickMenuAction("Materi", Icons.AutoMirrored.Rounded.List) { onOpenBelajar("Materi") },
-            QuickMenuAction("Kuis", Icons.Rounded.PlayArrow) { onOpenBelajar("Kuis") },
-            QuickMenuAction("Hafalan", Icons.Rounded.Star, onOpenHafalan),
-            QuickMenuAction("Presensi", Icons.Rounded.DateRange) { attendanceOpen = true },
-            QuickMenuAction("Nilai", Icons.Rounded.CheckCircle, onOpenNilai),
+            QuickMenuAction("Tugas", Lucide.NotebookPen) { onOpenBelajar("Tugas") },
+            QuickMenuAction("Materi", Lucide.BookText) { onOpenBelajar("Materi") },
+            QuickMenuAction("Kuis", Lucide.ListChecks) { onOpenBelajar("Kuis") },
+            QuickMenuAction("Hafalan", Lucide.BookOpen, onOpenHafalan),
+            QuickMenuAction("Presensi", Lucide.CalendarCheck) { attendanceOpen = true },
+            QuickMenuAction("Nilai", Lucide.Award, onOpenNilai),
         ),
     )
 
     Spacer(Modifier.height(14.dp))
     QCard {
-        CardHeader(Icons.Rounded.DateRange, "Jadwal bimbingan") {
+        CardHeader(Lucide.CalendarClock, "Jadwal bimbingan") {
             GenderBadge(Sample.myGender ?: p.student.gender)
             if (bookedSlot != null) {
                 Spacer(Modifier.width(6.dp))
@@ -125,22 +130,16 @@ fun MahasiswaBerandaScreen(
                 Spacer(Modifier.height(8.dp))
                 StatusPill("Sesi subuh", Tone.DATA)
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Dipesan PJ ${myGroup.ifBlank { "kelompok" }} lewat War Booking. Batalkan lewat PJ bila berhalangan.",
-                style = MaterialTheme.typography.labelSmall,
-                color = cs.onSurfaceVariant,
-            )
         } else {
             Spacer(Modifier.height(8.dp))
-            Text("Belum ada slot terkunci pekan ini. Hubungi PJ kelompok.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Text("Belum ada jadwal pekan ini", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
         }
     }
 
     Spacer(Modifier.height(14.dp))
     if (nextTask != null) {
         QCard {
-            CardHeader(Icons.AutoMirrored.Rounded.List, "Tugas terdekat") {
+            CardHeader(Lucide.NotebookPen, "Tugas terdekat") {
                 StatusPill(nextTask.dueNote, Tone.WARNING)
             }
             Spacer(Modifier.height(8.dp))
@@ -174,9 +173,9 @@ fun MahasiswaBerandaScreen(
         score = fmt1(score),
         letter = letter,
         note = if (approved != null) {
-            "Disahkan Dosen Pengampu · ${approved.approvedAt}"
+            "Disahkan · ${approved.approvedAt}"
         } else {
-            "Dihitung dari 5 komponen · belum disahkan Dosen"
+            "Belum disahkan Dosen"
         },
         ratio = (score / 100.0).toFloat(),
         left = "Batas A 85,0",
@@ -185,72 +184,218 @@ fun MahasiswaBerandaScreen(
         trailing = "Rincian",
         onClick = onOpenNilai,
     )
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "Kontribusi ${Sample.weightSiakad}% ke nilai Agama di SIAKAD: ${fmt1(siakadScore)}.",
-        style = MaterialTheme.typography.labelSmall,
-        color = cs.onSurfaceVariant,
-    )
+
+    val izinCount = p.attendance.count { it == AttendanceKind.IZIN }
+    val sakitCount = p.attendance.count { it == AttendanceKind.SAKIT }
+    val alpaCount = p.attendance.count { it == AttendanceKind.ALPA }
 
     SectionHead("Kehadiran", action = "Riwayat", onAction = { attendanceOpen = true })
     QCard(onClick = { attendanceOpen = true }) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("${p.hadir}", fontFamily = GeistMono, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-            Text("  dari ${p.meetingsHeld} pertemuan", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
-            Spacer(Modifier.weight(1f))
-            Text("${fmtScore(p.attendancePct)}%", fontFamily = GeistMono, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = cs.onSurface)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                Text(
+                    "${p.hadir}",
+                    fontFamily = GeistMono,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = cs.onSurface,
+                )
+                Text(
+                    " / ${p.meetingsHeld} pertemuan",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(cs.surfaceVariant)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    "${fmtScore(p.attendancePct)}%",
+                    fontFamily = GeistMono,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface,
+                )
+            }
         }
+        Spacer(Modifier.height(14.dp))
+        AttendanceStrip(p.attendance, showLegend = false)
         Spacer(Modifier.height(12.dp))
-        AttendanceStrip(p.attendance)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Ketuk untuk melihat riwayat presensi per pertemuan.",
-            style = MaterialTheme.typography.labelSmall,
-            color = cs.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(cs.surfaceVariant.copy(alpha = 0.45f))
+                .border(1.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                .padding(vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AttendanceCountCell(
+                dotColor = cs.tertiary,
+                count = p.hadir,
+                label = "Hadir",
+                modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+            AttendanceCountCell(
+                dotColor = cs.secondary.copy(alpha = 0.65f),
+                count = izinCount,
+                label = "Izin",
+                modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+            AttendanceCountCell(
+                dotColor = Color.Transparent,
+                borderColor = cs.outline,
+                count = sakitCount,
+                label = "Sakit",
+                modifier = Modifier.weight(1f),
+            )
+            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
+            AttendanceCountCell(
+                dotColor = cs.error.copy(alpha = 0.78f),
+                count = alpaCount,
+                label = "Alpa",
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 
     SectionHead("Hafalan wajib", action = "Lihat semua", onAction = onOpenHafalan)
     QCard(onClick = onOpenHafalan) {
+        val reachedTargetA = p.surahPassed >= Sample.weightMinSurah
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("${p.surahPassed}", fontFamily = GeistMono, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
-                    Text("  dari 25 surah lulus", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                    Text(
+                        "${p.surahPassed}",
+                        fontFamily = GeistMono,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        " / 25 surah",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
                 }
-                Spacer(Modifier.height(2.dp))
-                Text("Syarat nilai A butuh ${Sample.weightMinSurah} surah", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (reachedTargetA) ext.statusVerified.container else cs.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = if (reachedTargetA) "Target A tercapai" else "Target A · ${Sample.weightMinSurah} surah",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (reachedTargetA) ext.statusVerified.onContainer else cs.onSurfaceVariant,
+                    )
+                }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
             ProgressRing(
                 ratio = p.surahPassed / 25f,
                 label = "${fmtScore(p.hafalanPct)}%",
-                size = 58,
+                size = 62,
+                accentColor = cs.tertiary,
             )
         }
+        Spacer(Modifier.height(14.dp))
+        HafalanMilestoneBar(passed = p.surahPassed, targetA = Sample.weightMinSurah)
         Spacer(Modifier.height(12.dp))
-        ProgressTrack(ratio = (p.surahPassed / 25f), markerRatio = 0.8f)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            if (nextSurah != null)
-                "Setoran berikutnya: ${nextSurah.latin} (${nextSurah.ayah} ayat). Ketuk untuk menyetor video bacaan ke Pementor."
-            else "Seluruh 25 surah wajib sudah lulus.",
-            style = MaterialTheme.typography.bodySmall,
-            color = cs.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Capaian hafalan = ${p.surahPassed} ÷ 25 × 100 = ${fmtScore(p.hafalanPct)}%.",
-            style = MaterialTheme.typography.labelSmall,
-            color = cs.onSurfaceVariant,
-        )
+        if (nextSurah != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cs.surfaceVariant.copy(alpha = 0.45f))
+                    .border(1.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(cs.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = nextSurah.number.toString(),
+                        fontFamily = GeistMono,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = cs.onPrimary,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = nextSurah.latin,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(1.dp))
+                    Text(
+                        text = "${nextSurah.ayah} ayat · Berikutnya",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = nextSurah.arabic,
+                    style = QuranTextStyles.arabicSurahCompact,
+                    color = cs.onSurface,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(
+                    imageVector = Lucide.ChevronRight,
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(ext.statusVerified.container)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Lucide.CircleCheck,
+                    contentDescription = null,
+                    tint = ext.statusVerified.onContainer,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "25 surah wajib lulus",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ext.statusVerified.onContainer,
+                )
+            }
+        }
     }
 
     SectionHead("Kuis latihan", action = "Kerjakan", onAction = { onOpenBelajar("Kuis") })
     QCard {
         if (Sample.quizzes.isEmpty()) {
             Text(
-                "Belum ada kuis latihan dari Pementor.",
+                "Belum ada kuis",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
             )
@@ -272,7 +417,7 @@ fun MahasiswaBerandaScreen(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        "${quiz.window} · ${quiz.durationMin} menit · satu kali",
+                        "${quiz.window} · ${quiz.durationMin} menit",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
@@ -292,6 +437,105 @@ fun MahasiswaBerandaScreen(
 
     if (attendanceOpen) {
         AttendanceHistoryDialog(Sample.attendanceSessions, onClose = { attendanceOpen = false })
+    }
+}
+
+@Composable
+private fun AttendanceCountCell(
+    dotColor: Color,
+    count: Int,
+    label: String,
+    modifier: Modifier = Modifier,
+    borderColor: Color? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+                    .then(if (borderColor != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier),
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = count.toString(),
+                fontFamily = GeistMono,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = cs.onSurface,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = cs.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun HafalanMilestoneBar(passed: Int, targetA: Int) {
+    val cs = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            repeat(5) { segment ->
+                val start = segment * 5
+                val fill = ((passed - start).coerceIn(0, 5)) / 5f
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(cs.surfaceVariant),
+                ) {
+                    if (fill > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fill)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(cs.tertiary),
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "0",
+                fontFamily = GeistMono,
+                fontSize = 10.sp,
+                color = cs.onSurfaceVariant,
+                modifier = Modifier.weight(0.74f),
+            )
+            Text(
+                text = "A · $targetA",
+                fontFamily = GeistMono,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                color = cs.primary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "25",
+                fontFamily = GeistMono,
+                fontSize = 10.sp,
+                color = cs.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.26f),
+            )
+        }
     }
 }
 
@@ -419,12 +663,6 @@ private fun AttendanceHistoryDialog(sessions: List<AttendanceSession>, onClose: 
                         }
                     }
                 }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Presensi diisi Pementor setiap pertemuan. Izin dan sakit perlu keterangan.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = cs.onSurfaceVariant,
-                )
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -449,15 +687,14 @@ fun MahasiswaNilaiScreen() {
     val recScore = p.recommended(w)
     val displayScore = approved?.score ?: recScore
     val displayLetter = approved?.letter ?: p.letter(w)
-    val siakadScore = approved?.siakadContribution ?: (displayScore * Sample.weightSiakad / 100.0)
     val minSurah = Sample.weightMinSurah
 
     PageHead(
         "Nilai saya",
         if (approved != null) {
-            "Nilai akhir ${Sample.classInfo.code} · disahkan ${approved.approvedAt}"
+            "${Sample.classInfo.code} · disahkan ${approved.approvedAt}"
         } else {
-            "Rekomendasi sistem untuk ${Sample.classInfo.code} · belum disahkan"
+            "${Sample.classInfo.code} · belum disahkan"
         },
     )
 
@@ -466,22 +703,14 @@ fun MahasiswaNilaiScreen() {
         score = fmt1(displayScore),
         letter = displayLetter,
         note = when {
-            approved != null -> "Disahkan oleh ${approved.approvedBy.ifBlank { "Dosen Pengampu" }} · bobot v${approved.weightVersion}"
-            p.blockedFromA(w) -> "Nilai A tertahan: ${p.surahPassed}/$minSurah surah dan mentoring ${fmt1(p.mentorScore)}/60."
-            else -> "Rekomendasi sementara · pengesahan oleh Dosen Pengampu setelah pertemuan 16."
+            approved != null -> "Disahkan · ${approved.approvedBy.ifBlank { "Dosen Pengampu" }}"
+            p.blockedFromA(w) -> "Nilai A tertahan (${p.surahPassed}/$minSurah surah)"
+            else -> "Belum disahkan Dosen"
         },
         ratio = (displayScore / 100.0).toFloat(),
         left = "Batas A 85,0",
         right = "${fmt1(displayScore)} dari 100",
         pill = if (approved != null) "Disahkan" else "Draf",
-    )
-    Spacer(Modifier.height(10.dp))
-    GradeAMilestoneBanner(surahPassed = p.surahPassed, mentorScore = p.mentorScore)
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "Kontribusi ${Sample.weightSiakad}% ke nilai mata kuliah Agama: ${fmt1(siakadScore)} dari ${fmt1(displayScore)}.",
-        style = MaterialTheme.typography.labelSmall,
-        color = cs.onSurfaceVariant,
     )
 
     SectionHead("Komponen nilai")
@@ -489,7 +718,7 @@ fun MahasiswaNilaiScreen() {
         ScoreBarRow("Kehadiran", w.attendance, p.attendancePct)
         ScoreBarRow("Tugas rangkuman", w.assignment, p.avgAssignment)
         ScoreBarRow("Kuis latihan", w.quiz, p.avgQuiz)
-        ScoreBarRow("Capaian hafalan", w.memorization, p.hafalanPct, note = "surah lulus ÷ 25 × 100")
+        ScoreBarRow("Capaian hafalan", w.memorization, p.hafalanPct)
         ScoreBarRow("Progres mentoring", w.mentor, p.mentorScore)
         Spacer(Modifier.height(10.dp))
         DividerLine()
@@ -517,17 +746,11 @@ fun MahasiswaNilaiScreen() {
         Spacer(Modifier.height(10.dp))
         DividerLine()
         Spacer(Modifier.height(10.dp))
-        RequirementRow("Nilai mentoring", "60,0 (di atas C)", fmt1(p.mentorScore), p.mentorScore >= 60.0)
+        RequirementRow("Nilai mentoring", "60,0", fmt1(p.mentorScore), p.mentorScore >= 60.0)
         Spacer(Modifier.height(10.dp))
         DividerLine()
         Spacer(Modifier.height(10.dp))
         RequirementRow("Nilai rekomendasi", "85,0", fmt1(recScore), recScore >= 85)
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Syarat A ditetapkan Admin pada konfigurasi bobot. Bila salah satu syarat belum terpenuhi, huruf A diturunkan ke A-.",
-            style = MaterialTheme.typography.labelSmall,
-            color = cs.onSurfaceVariant,
-        )
     }
 
     SectionHead("Pengesahan")
@@ -553,7 +776,7 @@ fun MahasiswaNilaiScreen() {
                         val who = approved.approvedBy.ifBlank { Sample.classInfo.dosen.ifBlank { "Dosen Pengampu" } }
                         "$who · ${approved.approvedAt}"
                     } else {
-                        Sample.classInfo.dosen.ifBlank { "Pengesahan akhir dilakukan oleh Dosen Pengampu kelas" }
+                        Sample.classInfo.dosen.ifBlank { "Belum disahkan" }
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = cs.onSurfaceVariant,

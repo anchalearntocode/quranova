@@ -38,49 +38,58 @@ enum class AttendanceKind(val label: String) {
 }
 
 @Composable
-fun AttendanceStrip(kinds: List<AttendanceKind>, total: Int = 16) {
+fun AttendanceStrip(
+    kinds: List<AttendanceKind>,
+    total: Int = 16,
+    showLegend: Boolean = true,
+) {
     val cs = MaterialTheme.colorScheme
-    val ext = LocalExtendedColors.current
     val cells = (0 until total).map { kinds.getOrNull(it) ?: AttendanceKind.BELUM }
+    val hadirColor = cs.tertiary
+    val izinColor = cs.secondary.copy(alpha = 0.65f)
+    val sakitColor = cs.outline
+    val alpaColor = cs.error.copy(alpha = 0.78f)
+
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             cells.forEach { kind ->
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(22.dp)
+                        .height(18.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(
                             when (kind) {
-                                AttendanceKind.HADIR -> ext.presensiHadir.onContainer
-                                AttendanceKind.IZIN -> ext.groupIkhwan.container
-                                AttendanceKind.SAKIT -> ext.presensiIzin.container
-                                AttendanceKind.ALPA -> ext.presensiAlpa.container
+                                AttendanceKind.HADIR -> hadirColor
+                                AttendanceKind.IZIN -> izinColor
+                                AttendanceKind.SAKIT -> Color.Transparent
+                                AttendanceKind.ALPA -> alpaColor
                                 AttendanceKind.BELUM -> cs.surfaceVariant
                             },
                         )
                         .then(
-                            when (kind) {
-                                AttendanceKind.IZIN -> Modifier.border(1.dp, ext.groupIkhwan.onContainer, RoundedCornerShape(4.dp))
-                                AttendanceKind.SAKIT -> Modifier.border(1.dp, ext.presensiIzin.onContainer, RoundedCornerShape(4.dp))
-                                AttendanceKind.ALPA -> Modifier.border(1.dp, ext.presensiAlpa.onContainer, RoundedCornerShape(4.dp))
-                                else -> Modifier
+                            if (kind == AttendanceKind.SAKIT) {
+                                Modifier.border(1.2.dp, sakitColor, RoundedCornerShape(4.dp))
+                            } else {
+                                Modifier
                             },
                         ),
                 )
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            LegendItem(ext.presensiHadir.onContainer, "Hadir", textColor = ext.presensiHadir.onContainer)
-            LegendItem(ext.groupIkhwan.container, "Izin", border = ext.groupIkhwan.onContainer, textColor = ext.groupIkhwan.onContainer)
-            LegendItem(ext.presensiIzin.container, "Sakit", border = ext.presensiIzin.onContainer, textColor = ext.presensiIzin.onContainer)
-            LegendItem(ext.presensiAlpa.container, "Alpa", border = ext.presensiAlpa.onContainer, textColor = ext.presensiAlpa.onContainer)
-            LegendItem(cs.surfaceVariant, "Belum", textColor = cs.onSurfaceVariant)
+        if (showLegend) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LegendItem(hadirColor, "Hadir")
+                LegendItem(izinColor, "Izin")
+                LegendItem(Color.Transparent, "Sakit", border = sakitColor)
+                LegendItem(alpaColor, "Alpa")
+                LegendItem(cs.surfaceVariant, "Belum")
+            }
         }
     }
 }
@@ -95,15 +104,15 @@ private fun LegendItem(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier
-                .size(9.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .size(8.dp)
+                .clip(CircleShape)
                 .background(color)
-                .then(if (border != null) Modifier.border(1.dp, border, RoundedCornerShape(3.dp)) else Modifier),
+                .then(if (border != null) Modifier.border(1.dp, border, CircleShape) else Modifier),
         )
-        Spacer(Modifier.width(4.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.labelSmall,
             color = textColor,
             maxLines = 1,
             softWrap = false,

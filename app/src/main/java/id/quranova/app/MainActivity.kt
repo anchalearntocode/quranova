@@ -5,28 +5,28 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import id.quranova.app.data.AuthRepository
 import id.quranova.app.data.Cloud
 import id.quranova.app.data.Profile
 import id.quranova.app.data.Sync
 import id.quranova.app.ui.QuranovaApp
 import id.quranova.app.ui.screens.LoginScreen
-import id.quranova.app.ui.theme.HeroOnDarkPrimary
-import id.quranova.app.ui.theme.QBrush
+import id.quranova.app.ui.screens.SplashScreen
 import id.quranova.app.ui.theme.QTheme
 import id.quranova.app.ui.theme.ThemePrefs
+
+private enum class RootStage { SPLASH, APP, AUTH }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,12 +37,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isDark = ThemePrefs.darkMode
-            // Tampilkan profil cache seketika bila ada sesi sebelumnya agar startup terasa instan.
             var profile by remember { mutableStateOf<Profile?>(AuthRepository.loadCachedProfile()) }
-            var checking by remember { mutableStateOf(profile == null) }
+            var sessionChecked by remember { mutableStateOf(false) }
+            var splashDone by remember { mutableStateOf(false) }
 
             LaunchedEffect(isDark) {
-                // Header seluruh halaman (Onboarding, Login, dan Beranda) berlatar Navy gelap -> ikon status bar selalu terang.
                 enableEdgeToEdge(
                     statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
                     navigationBarStyle = if (isDark) {
@@ -56,38 +55,51 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            // Pulihkan sesi tersimpan secara paralel selama splash animasi berjalan.
             LaunchedEffect(Unit) {
                 val restored = AuthRepository.profileOrNull()
                 profile = restored
-                checking = false
+                sessionChecked = true
             }
 
             LaunchedEffect(profile?.id) {
                 profile?.let { Sync.refresh(it) }
             }
 
-            val signedIn = profile
-            when {
-                checking -> QTheme {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(QBrush.hero),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = HeroOnDarkPrimary)
+            val stage = when {
+                !splashDone || !sessionChecked -> RootStage.SPLASH
+                profile != null -> RootStage.APP
+                else -> RootStage.AUTH
+            }
+
+            AnimatedContent(
+                targetState = stage,
+                transitionSpec = {
+                    fadeIn(tween(420, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(300, easing = FastOutSlowInEasing))
+                },
+                label = "root-splash-transition",
+            ) { current ->
+                when (current) {
+                    RootStage.SPLASH -> QTheme {
+                        SplashScreen(onFinished = { splashDone = true })
                     }
+                    RootStage.APP -> {
+                        val signedIn = profile
+                        if (signedIn != null) {
+                            QuranovaApp(
+                                startRole = signedIn.role.name,
+                                onSignedOut = { profile = null },
+                            )
+                        }
+                    }
+                    RootStage.AUTH -> LoginScreen(
+                        onSignedIn = {
+                            ThemePrefs.markOnboardingSeen(applicationContext)
+                            profile = it
+                        },
+                    )
                 }
-                signedIn != null -> QuranovaApp(
-                    startRole = signedIn.role.name,
-                    onSignedOut = { profile = null },
-                )
-                else -> LoginScreen(
-                    onSignedIn = {
-                        ThemePrefs.markOnboardingSeen(applicationContext)
-                        profile = it
-                    },
-                )
             }
         }
     }
