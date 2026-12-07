@@ -1,6 +1,11 @@
 package id.quranova.app.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -971,6 +976,100 @@ fun ProgressRing(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Skeleton Loading (shimmer) — dipakai saat sinkronisasi pertama belum selesai.
+// -----------------------------------------------------------------------------
+
+@Composable
+fun SkeletonBlock(
+    modifier: Modifier = Modifier,
+    cornerRadius: Int = 8,
+) {
+    val cs = MaterialTheme.colorScheme
+    val transition = rememberInfiniteTransition(label = "skeleton")
+    val shift by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "skeleton-shift",
+    )
+    Box(
+        modifier
+            .clip(RoundedCornerShape(cornerRadius.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        cs.surfaceVariant,
+                        cs.outlineVariant.copy(alpha = 0.55f),
+                        cs.surfaceVariant,
+                    ),
+                    start = Offset(x = 900f * shift, y = 0f),
+                    end = Offset(x = 900f * shift + 500f, y = 500f),
+                ),
+            ),
+    )
+}
+
+/** Placeholder beranda: hero nilai, kartu kehadiran, kartu hafalan. */
+@Composable
+fun BerandaSkeleton() {
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(6.dp))
+        QCard(padding = 16) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { SkeletonBlock(Modifier.weight(1f).height(64.dp), 12) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { SkeletonBlock(Modifier.weight(1f).height(64.dp), 12) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        QCard {
+            SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(14.dp), 6)
+            Spacer(Modifier.height(12.dp))
+            SkeletonBlock(Modifier.fillMaxWidth(0.55f).height(34.dp), 8)
+            Spacer(Modifier.height(14.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(8.dp), 999)
+        }
+        Spacer(Modifier.height(24.dp))
+        QCard {
+            SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(14.dp), 6)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(30.dp), 8)
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(12.dp), 6)
+                }
+                SkeletonBlock(Modifier.size(64.dp), 32)
+            }
+            Spacer(Modifier.height(14.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(36.dp), 12)
+        }
+        Spacer(Modifier.height(24.dp))
+        QCard {
+            SkeletonBlock(Modifier.fillMaxWidth(0.35f).height(14.dp), 6)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(30.dp), 8)
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(12.dp), 6)
+                }
+                SkeletonBlock(Modifier.size(62.dp), 31)
+            }
+            Spacer(Modifier.height(16.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(8.dp), 999)
+            Spacer(Modifier.height(14.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(52.dp), 12)
         }
     }
 }
