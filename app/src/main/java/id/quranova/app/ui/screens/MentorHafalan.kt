@@ -64,6 +64,7 @@ import id.quranova.app.data.MemorizationStatus
 import id.quranova.app.data.PendingSetoran
 import id.quranova.app.data.PendingSubmission
 import id.quranova.app.data.Progress
+import id.quranova.app.data.Repo
 import id.quranova.app.data.RepoWrite
 import id.quranova.app.data.Sample
 import id.quranova.app.data.Surah
@@ -109,7 +110,7 @@ private fun defaultMemorizations(passed: Int): List<Memorization> = Sample.surah
 fun MentorHafalanScreen(groupName: String) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val list = Sample.akhwatProgress
+    val list = Sample.progress
     if (list.isEmpty()) {
         PageHead("Setoran hafalan", groupName)
         Spacer(Modifier.height(10.dp))
@@ -127,11 +128,12 @@ fun MentorHafalanScreen(groupName: String) {
     var reviewBusy by remember { mutableStateOf(false) }
 
     val selected = list.firstOrNull { it.student.id == selectedId } ?: list.first()
-    val memorizations = records[selectedId] ?: if (selectedId == Sample.demoStudent.id) {
-        Sample.memorizations
-    } else {
-        defaultMemorizations(selected.surahPassed)
+    fun memorizationsFor(p: Progress): List<Memorization> {
+        val sid = p.student.id.toLongOrNull()
+        return Sample.memorizationsByStudent[sid]
+            ?: defaultMemorizations(p.surahPassed)
     }
+    val memorizations = records[selectedId] ?: memorizationsFor(selected)
     val passedCount = memorizations.count { it.passed }
 
     PageHead("Setoran hafalan", "$groupName · diverifikasi langsung saat bimbingan")
@@ -165,12 +167,16 @@ fun MentorHafalanScreen(groupName: String) {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (item.videoUrl != null) {
+                    val videoPath = item.videoPath
+                    if (videoPath != null) {
                         TextAction("Putar video", onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.videoUrl)))
-                            }.onFailure {
-                                Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                runCatching {
+                                    val url = Repo.hafalanVideoUrl(videoPath)
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }.onFailure {
+                                    Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         })
                     }
@@ -329,11 +335,8 @@ fun MentorHafalanScreen(groupName: String) {
         )
     }
     openSurah?.let { (student, surah) ->
-        val initial = (records[student.student.id] ?: if (student.student.id == Sample.demoStudent.id) {
-            Sample.memorizations
-        } else {
-            defaultMemorizations(student.surahPassed)
-        }).firstOrNull { it.surah == surah.number }
+        val initial = (records[student.student.id] ?: memorizationsFor(student))
+            .firstOrNull { it.surah == surah.number }
             ?: Memorization(surah.number, MemorizationStatus.BELUM_SETOR)
         SurahSheet(
             studentName = student.student.name,
@@ -341,11 +344,7 @@ fun MentorHafalanScreen(groupName: String) {
             initial = initial,
             onClose = { openSurah = null },
             onSave = { updated ->
-                val current = records[student.student.id] ?: if (student.student.id == Sample.demoStudent.id) {
-                    Sample.memorizations
-                } else {
-                    defaultMemorizations(student.surahPassed)
-                }
+                val current = records[student.student.id] ?: memorizationsFor(student)
                 records[student.student.id] = current.map { if (it.surah == updated.surah) updated else it }
                 saved = false
                 openSurah = null
@@ -519,6 +518,8 @@ fun MentorForumScreen(groupName: String) {
     var editPickedName by remember { mutableStateOf<String?>(null) }
     var editPickedBytes by remember { mutableStateOf<ByteArray?>(null) }
     var editPickedMime by remember { mutableStateOf("application/octet-stream") }
+    var gradeTarget by remember { mutableStateOf<PendingSubmission?>(null) }
+    var gradeBusy by remember { mutableStateOf(false) }
     var editBusy by remember { mutableStateOf(false) }
     var editError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<Material?>(null) }
@@ -600,6 +601,72 @@ fun MentorForumScreen(groupName: String) {
     }
     Spacer(Modifier.height(16.dp))
     Text("Materi dibagikan ke forum kelas setelah diunggah Pementor.", fontSize = 11.sp, lineHeight = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+
+    Spacer(Modifier.height(18.dp))
+    SectionHead("Menunggu penilaian tugas")
+    val pendingSubs = Sample.pendingSubmissions
+    if (pendingSubs.isEmpty()) {
+        EmptyFrame("Tidak ada kiriman tugas yang menunggu penilaian.")
+    } else {
+        QCard(padding = 0) {
+            Column {
+                pendingSubs.forEachIndexed { index, s ->
+                    if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(s.studentName, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "${s.assignmentTitle} · v${s.version} · ${s.submittedAt}",
+                                fontSize = 11.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextAction("Beri nilai", onClick = { gradeTarget = s })
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Nilai tugas yang disimpan Pementor langsung muncul di layar mahasiswa dan rekap nilai Dosen.",
+            fontSize = 11.sp,
+            lineHeight = 16.sp,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    gradeTarget?.let { sub ->
+        GradeSubmissionDialog(
+            item = sub,
+            busy = gradeBusy,
+            onClose = { if (!gradeBusy) gradeTarget = null },
+            onSave = { score, feedback ->
+                val profile = Live.profile
+                if (profile == null) {
+                    Toast.makeText(context, "Masuk sebagai Pementor untuk menilai", Toast.LENGTH_LONG).show()
+                } else if (!gradeBusy) {
+                    gradeBusy = true
+                    scope.launch {
+                        RepoWrite.gradeSubmission(sub.id, score, feedback, profile.id)
+                            .onSuccess {
+                                Sync.refresh(profile)
+                                gradeTarget = null
+                            }
+                            .onFailure {
+                                Toast.makeText(context, it.message ?: "Gagal menyimpan nilai", Toast.LENGTH_LONG).show()
+                            }
+                        gradeBusy = false
+                    }
+                }
+            },
+        )
+    }
 
     if (openUpload) {
         UploadDialog(
@@ -1218,6 +1285,7 @@ private fun SetoranReviewDialog(
     onSubmit: (Boolean, Double, String?) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var scoreText by remember { mutableStateOf("85") }
     var note by remember { mutableStateOf("") }
     val value = scoreText.toDoubleOrNull()
@@ -1232,13 +1300,17 @@ private fun SetoranReviewDialog(
                     fontSize = 12.sp,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (item.videoUrl != null) {
+                val vp = item.videoPath
+                if (vp != null) {
                     Spacer(Modifier.height(10.dp))
                     SecondaryButton("Putar video setoran", onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.videoUrl)))
-                        }.onFailure {
-                            Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
+                        scope.launch {
+                            runCatching {
+                                val url = Repo.hafalanVideoUrl(vp)
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.onFailure {
+                                Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
+                            }
                         }
                     })
                 }
