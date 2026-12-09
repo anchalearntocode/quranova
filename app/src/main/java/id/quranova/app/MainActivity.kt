@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import id.quranova.app.data.AuthRepository
 import id.quranova.app.data.Cloud
+import id.quranova.app.data.Live
 import id.quranova.app.data.Profile
 import id.quranova.app.data.Sync
 import id.quranova.app.ui.QuranovaApp
@@ -25,6 +26,7 @@ import id.quranova.app.ui.screens.LoginScreen
 import id.quranova.app.ui.screens.SplashScreen
 import id.quranova.app.ui.theme.QTheme
 import id.quranova.app.ui.theme.ThemePrefs
+import kotlinx.coroutines.launch
 
 private enum class RootStage { SPLASH, APP, AUTH }
 
@@ -64,6 +66,23 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(profile?.id) {
                 profile?.let { Sync.refresh(it) }
+            }
+
+            // Sinkron ulang saat aplikasi kembali ke depan, agar perubahan dari
+            // perangkat lain (multi-HP) langsung terlihat tanpa tarik manual.
+            val lifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+            val resumeScope = androidx.compose.runtime.rememberCoroutineScope()
+            androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                        val p = Live.profile
+                        if (p != null && !Live.syncing) {
+                            resumeScope.launch { Sync.refresh(p) }
+                        }
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
 
             val stage = when {

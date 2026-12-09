@@ -322,20 +322,21 @@ fun MahasiswaHafalanScreen() {
         .filter { it.status == MemorizationStatus.LULUS }
         .map { it.surah }
         .toSet()
-    val pendingReview = Sample.memorizations.firstOrNull { it.status == MemorizationStatus.MENUNGGU_REVIEW }
+    val pendingReviews = Sample.memorizations.filter { it.status == MemorizationStatus.MENUNGGU_REVIEW }
+    val pendingNumbers = pendingReviews.map { it.surah }.toSet()
     val next = Sample.surahs.sortedBy { it.number }
-        .firstOrNull { it.number !in passedNumbers && it.number != pendingReview?.surah }
+        .firstOrNull { it.number !in passedNumbers && it.number !in pendingNumbers }
     val surahByNumber = Sample.surahs.associateBy { it.number }
     val memByNumber = Sample.memorizations.associateBy { it.surah }
 
-    // Satu setoran aktif saja: database menolak setoran baru saat masih ada yang menunggu review.
+    // Mahasiswa bebas menyetor surah mana pun tanpa izin Dosen/Pementor.
+    // Hanya surah yang sudah lulus atau sedang menunggu review yang tidak bisa disetor ulang.
     fun pilihSurah(number: Int) {
         val status = memByNumber[number]?.status
         val surah = surahByNumber[number] ?: return
-        when {
-            status == MemorizationStatus.LULUS -> surahDetail = surah
-            status == MemorizationStatus.MENUNGGU_REVIEW -> surahDetail = surah
-            pendingReview != null -> surahDetail = surah
+        when (status) {
+            MemorizationStatus.LULUS -> surahDetail = surah
+            MemorizationStatus.MENUNGGU_REVIEW -> surahDetail = surah
             else -> surahToSetor = surah
         }
     }
@@ -369,27 +370,30 @@ fun MahasiswaHafalanScreen() {
     }
 
     Spacer(Modifier.height(12.dp))
-    when {
-        pendingReview != null -> QCard {
+    if (pendingReviews.isNotEmpty()) {
+        QCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Menunggu review", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text("Surah ${pendingReview.surah}", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                    Text(
+                        pendingReviews.joinToString(", ") { "Surah ${it.surah}" },
+                        fontSize = 16.sp,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-                StatusPill("Review", Tone.DATA)
+                StatusPill("${pendingReviews.size} setoran", Tone.DATA)
             }
-            if (pendingReview.videoUrl != null) {
-                Spacer(Modifier.height(10.dp))
-                TextAction("Putar video", onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pendingReview.videoUrl)))
-                    }.onFailure {
-                        Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
-                    }
-                })
-            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Kamu tetap bisa menyetor surah lain sambil menunggu penilaian Pementor.",
+                fontSize = 11.sp,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        Spacer(Modifier.height(10.dp))
+    }
+    when {
         next != null -> QCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -465,7 +469,6 @@ fun MahasiswaHafalanScreen() {
         SurahDetailDialog(
             surah = target,
             memorization = memByNumber[target.number],
-            hasOtherPending = pendingReview != null && pendingReview.surah != target.number,
             onClose = { surahDetail = null },
         )
     }
@@ -509,7 +512,6 @@ fun MahasiswaHafalanScreen() {
 private fun SurahDetailDialog(
     surah: id.quranova.app.data.Surah,
     memorization: id.quranova.app.data.Memorization?,
-    hasOtherPending: Boolean,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -576,26 +578,6 @@ private fun SurahDetailDialog(
                     color = noteFg,
                 )
             }
-        }
-
-        if (hasOtherPending && status != MemorizationStatus.LULUS && status != MemorizationStatus.MENUNGGU_REVIEW) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "Selesaikan setoran yang sedang menunggu review Pementor terlebih dahulu sebelum menyetor surah ini.",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
-        }
-
-        if (memorization?.videoUrl != null) {
-            Spacer(Modifier.height(14.dp))
-            PrimaryButton("Putar video setoran", onClick = {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(memorization.videoUrl)))
-                }.onFailure {
-                    Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
-                }
-            })
         }
 
         Spacer(Modifier.height(16.dp))

@@ -63,7 +63,7 @@ private data class HafalanVideoUpsert(
     @SerialName("surah_id") val surahId: Int,
     val status: String = "MENUNGGU_REVIEW",
     @SerialName("video_storage_path") val videoPath: String,
-    @SerialName("video_storage_url") val videoUrl: String,
+    @SerialName("video_storage_url") val videoUrl: String? = null,
     @SerialName("submitted_at") val submittedAt: String,
 )
 
@@ -457,14 +457,15 @@ object RepoWrite {
             upsert = true
             contentType = mime.let { io.ktor.http.ContentType.parse(it) }
         }
-        val url = bucket.publicUrl(path)
+        // Bucket hafalan privat: hanya path yang disimpan, URL dibuat bertanda tangan
+        // saat Pementor membuka video.
         db().from("memorization_checklists").upsert(
             HafalanVideoUpsert(
                 studentId = studentId,
                 groupId = groupId,
                 surahId = surahCatalogId,
                 videoPath = path,
-                videoUrl = url,
+                videoUrl = null,
                 submittedAt = nowIso(),
             ),
         ) { onConflict = "student_id,surah_id" }
@@ -485,8 +486,10 @@ object RepoWrite {
             set("verified_by_mentor_id", mentorId)
             set("verified_at", nowIso())
             set("reviewed_at", nowIso())
-            set("video_storage_path", null as String?)
-            set("video_storage_url", null as String?)
+            if (approve) {
+                set("video_storage_path", null as String?)
+                set("video_storage_url", null as String?)
+            }
         }) {
             filter { eq("id", memId) }
         }
@@ -731,6 +734,32 @@ object RepoWrite {
         Unit
     }.mapRpcError()
 
+    suspend fun adminUpdateGroup(
+        groupId: Long,
+        groupName: String,
+        targetMeetings: Int,
+        combined: Boolean,
+    ): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_update_group",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_group_name", groupName.trim())
+                put("p_target_meetings", targetMeetings)
+                put("p_combined", combined)
+            },
+        )
+        Unit
+    }.mapRpcError()
+
+    suspend fun adminDeleteGroup(groupId: Long): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "admin_delete_group",
+            buildJsonObject { put("p_group_id", groupId) },
+        )
+        Unit
+    }.mapRpcError()
+
     suspend fun findUserConflicts(email: String, nimNip: String?): Result<Pair<Boolean, Boolean>> = runCatching {
         val byEmail = db().from("users").select(Columns.list("id")) {
             filter { eq("email", email.trim()) }
@@ -803,6 +832,17 @@ object RepoWrite {
                 put("p_user_id", userId)
             },
         )
+        Unit
+    }
+
+    /** Dosen pengampu menetapkan Pementor kelompok tanpa menunggu War Booking PJ. */
+    suspend fun dosenSetMentor(groupId: Long, mentorUserId: Long?): Result<Unit> = writeCatching {
+        db().from("class_groups").update({
+            set("active_mentor_id", mentorUserId)
+            set("updated_at", nowIso())
+        }) {
+            filter { eq("id", groupId) }
+        }
         Unit
     }
 

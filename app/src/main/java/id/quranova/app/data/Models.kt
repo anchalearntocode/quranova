@@ -48,6 +48,7 @@ data class Group(
     val combined: Boolean = false,
     val classCode: String = "",
     val classId: Long? = null,
+    val target: Int = 16,
 )
 
 data class Student(

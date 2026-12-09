@@ -130,6 +130,7 @@ object Sync {
                 combined = g.combined,
                 classCode = classes.firstOrNull { it.id == g.classId }?.let { shortClass(it.code) } ?: "",
                 classId = g.classId,
+                target = g.target,
             )
         }
         Live.mentorGroups = Live.groups
@@ -322,6 +323,25 @@ object Sync {
             mems.firstOrNull()?.studentId
         }
         val surahById = Live.surahs.associateBy { it.id }
+        Live.memorizationsByStudent = mems.groupBy { it.studentId }.mapValues { (_, rows) ->
+            val bySurah = rows.associateBy { surahById[it.surahId]?.number ?: 0 }
+            Live.surahs.sortedBy { it.number }.map { s ->
+                val m = bySurah[s.number]
+                if (m != null) {
+                    Memorization(
+                        surah = s.number,
+                        status = memStatusOf(m.status),
+                        score = m.score,
+                        note = m.notes,
+                        id = m.id,
+                        videoUrl = m.videoUrl,
+                        videoPath = m.videoPath,
+                    )
+                } else {
+                    Memorization(surah = s.number, status = MemorizationStatus.BELUM_SETOR)
+                }
+            }
+        }
         if (targetStudentId != null) {
             val mineBySurah = mems.filter { it.studentId == targetStudentId }
                 .associateBy { surahById[it.surahId]?.number ?: 0 }
