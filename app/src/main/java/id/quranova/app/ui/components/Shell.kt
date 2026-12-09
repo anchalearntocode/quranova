@@ -1,13 +1,18 @@
 package id.quranova.app.ui.components
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -23,6 +29,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.LogOut
 import com.composables.icons.lucide.Lucide
@@ -231,50 +243,183 @@ fun QTopBar(
 }
 
 @Composable
-fun QBottomBar(items: List<NavItem>, selectedKey: String, onSelect: (NavItem) -> Unit) {
+fun QBottomBar(
+    items: List<NavItem>,
+    selectedKey: String,
+    onSelect: (NavItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().background(cs.surface)) {
-        HorizontalDivider(thickness = 1.dp, color = cs.outlineVariant)
-        Row(
+    val density = LocalDensity.current
+    val selectedIndex = items.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "nav-notch-index",
+    )
+
+    val barHeight = 64.dp
+    val topOverhang = 26.dp
+    val circleSize = 48.dp
+    val sideInset = 10.dp
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+    ) {
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .height(64.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .height(barHeight + topOverhang),
         ) {
-            items.forEach { item ->
-                val selected = item.key == selectedKey
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clickable { onSelect(item) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (selected) cs.primaryContainer else Color.Transparent)
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                    ) {
-                        Icon(
-                            item.icon,
-                            contentDescription = item.label,
-                            tint = if (selected) cs.primary else cs.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+            val totalWidthPx = with(density) { maxWidth.toPx() }
+            val sideInsetPx = with(density) { sideInset.toPx() }
+            val usableWidthPx = (totalWidthPx - sideInsetPx * 2f).coerceAtLeast(1f)
+            val tabWidthPx = usableWidthPx / items.size
+            val centerX = sideInsetPx + tabWidthPx * (animatedIndex + 0.5f)
+            val topYPx = with(density) { topOverhang.toPx() }
+            val barHeightPx = with(density) { barHeight.toPx() }
+            val cornerR = with(density) { 20.dp.toPx() }
+            val notchHalf = with(density) { 39.dp.toPx() }
+            val notchDepth = with(density) { 29.dp.toPx() }
+            val circleSizePx = with(density) { circleSize.toPx() }
+
+            val barColor = cs.surface
+            val borderColor = cs.outlineVariant
+            val shadowColor = Color.Black.copy(alpha = 0.07f)
+
+            // Latar belakang melengkung dengan cekungan (notch) animasi halus di bawah ikon aktif
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val topY = topYPx
+                val bottomY = topY + barHeightPx
+                val r = cornerR.coerceAtMost(barHeightPx / 2f)
+
+                val nLeft = (centerX - notchHalf).coerceAtLeast(r * 0.75f)
+                val nRight = (centerX + notchHalf).coerceAtMost(w - r * 0.75f)
+                val spanL = centerX - nLeft
+                val spanR = nRight - centerX
+
+                fun buildBarPath(yOffset: Float = 0f): Path = Path().apply {
+                    val ty = topY + yOffset
+                    val by = bottomY + yOffset
+                    moveTo(0f, ty + r)
+                    quadraticTo(0f, ty, r, ty)
+                    if (nLeft > r) {
+                        lineTo(nLeft, ty)
+                    }
+                    // Kurva S masuk ke cekungan bawah lingkaran aktif
+                    cubicTo(
+                        nLeft + spanL * 0.44f, ty,
+                        centerX - spanL * 0.50f, ty + notchDepth,
+                        centerX, ty + notchDepth,
+                    )
+                    // Kurva S keluar dari cekungan kembali ke garis atas bar
+                    cubicTo(
+                        centerX + spanR * 0.50f, ty + notchDepth,
+                        nRight - spanR * 0.44f, ty,
+                        nRight, ty,
+                    )
+                    if (nRight < w - r) {
+                        lineTo(w - r, ty)
+                    }
+                    quadraticTo(w, ty, w, ty + r)
+                    lineTo(w, by - r)
+                    quadraticTo(w, by, w - r, by)
+                    lineTo(r, by)
+                    quadraticTo(0f, by, 0f, by - r)
+                    close()
+                }
+
+                // Bayangan lembut di bawah dock
+                drawPath(path = buildBarPath(yOffset = 3.dp.toPx()), color = shadowColor)
+                // Permukaan utama dock
+                val barPath = buildBarPath()
+                drawPath(path = barPath, color = barColor)
+                // Garis tepi tipis mengikuti kontur cekungan
+                drawPath(
+                    path = barPath,
+                    color = borderColor,
+                    style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+
+            // Lingkaran aktif mengambang dengan gradien Navy-Slate QURANOVA
+            val activeItem = items[selectedIndex]
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (centerX - circleSizePx / 2f).roundToInt(),
+                            y = (topYPx - circleSizePx * 0.52f).roundToInt(),
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        ),
-                        color = if (selected) cs.primary else cs.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    .size(circleSize)
+                    .shadow(elevation = 6.dp, shape = CircleShape, clip = false)
+                    .clip(CircleShape)
+                    .background(QBrush.hero)
+                    .border(2.dp, HeroOnDarkPrimary.copy(alpha = 0.22f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = activeItem.icon,
+                    contentDescription = activeItem.label,
+                    tint = HeroOnDarkPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+
+            // Deretan tab sentuh (ikon + label untuk tab pasif, label tegas untuk tab aktif)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(barHeight)
+                    .padding(horizontal = sideInset),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items.forEachIndexed { index, item ->
+                    val selected = index == selectedIndex
+                    val interaction = remember { MutableInteractionSource() }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                onClick = { onSelect(item) },
+                            )
+                            .padding(bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Bottom,
+                    ) {
+                        if (!selected) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = cs.onSurfaceVariant,
+                                modifier = Modifier.size(21.dp),
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            ),
+                            color = if (selected) cs.primary else cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }

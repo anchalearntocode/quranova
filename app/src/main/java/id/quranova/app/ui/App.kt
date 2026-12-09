@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -246,6 +247,7 @@ fun QuranovaApp(
         val fade = remember(role, screenKey) { Animatable(0f) }
         LaunchedEffect(role, screenKey) { fade.animateTo(1f, tween(durationMillis = 220)) }
         Surface(Modifier.fillMaxSize(), color = cs.background) {
+            Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 QTopBar(
                     subtitle = subtitle,
@@ -339,15 +341,19 @@ fun QuranovaApp(
                             )
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(104.dp))
+                    Spacer(Modifier.navigationBarsPadding())
                 }
                 }
                 }
-                QBottomBar(
-                    items = screens.map { NavItem(it.key, it.label, it.icon) },
-                    selectedKey = current?.key ?: "",
-                    onSelect = { screenKey = it.key },
-                )
+            }
+
+            QBottomBar(
+                items = screens.map { NavItem(it.key, it.label, it.icon) },
+                selectedKey = current?.key ?: "",
+                onSelect = { screenKey = it.key },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
             }
 
             QMenuSheet(
