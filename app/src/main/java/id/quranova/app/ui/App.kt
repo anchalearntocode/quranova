@@ -102,8 +102,11 @@ private val mahasiswaScreens = listOf(
 )
 
 private val pjScreens = listOf(
+    ScreenDef("beranda", "Beranda", "Beranda", Lucide.House),
+    ScreenDef("belajar", "Belajar", "Materi & tugas", Lucide.BookText),
+    ScreenDef("hafalan", "Hafalan", "Hafalan wajib", Lucide.BookOpen),
+    ScreenDef("nilai", "Nilai", "Nilai saya", Lucide.Award),
     ScreenDef("booking", "Booking", "War Booking", Lucide.CalendarCheck),
-    ScreenDef("riwayat", "Riwayat", "Riwayat booking", Lucide.History),
 )
 
 private val mentorScreens = listOf(
@@ -137,9 +140,7 @@ private val pementorExtra = listOf(
 )
 
 private val pjExtra = listOf(
-    ScreenDef("m-belajar", "Belajar", "Materi & tugas", Lucide.BookText),
-    ScreenDef("m-hafalan", "Hafalan", "Hafalan wajib", Lucide.BookOpen),
-    ScreenDef("m-nilai", "Nilai", "Nilai saya", Lucide.Award),
+    ScreenDef("riwayat", "Riwayat booking", "Riwayat booking", Lucide.History),
 )
 
 private fun screensFor(role: Role): List<ScreenDef> = when (role) {
@@ -295,11 +296,17 @@ fun QuranovaApp(
                             )
                         }
                         Role.PJ -> when (screenKey) {
+                            "belajar" -> MahasiswaBelajarScreen(initialTab = belajarTab)
+                            "hafalan" -> MahasiswaHafalanScreen()
+                            "nilai" -> MahasiswaNilaiScreen()
+                            "booking" -> PjBookingScreen(onOpenRiwayat = { screenKey = "riwayat" })
                             "riwayat" -> PjRiwayatScreen()
-                            "m-belajar" -> MahasiswaBelajarScreen(initialTab = belajarTab)
-                            "m-hafalan" -> MahasiswaHafalanScreen()
-                            "m-nilai" -> MahasiswaNilaiScreen()
-                            else -> PjBookingScreen(onOpenRiwayat = { screenKey = "riwayat" })
+                            else -> MahasiswaBerandaScreen(
+                                onOpenBelajar = { tab -> belajarTab = tab; screenKey = "belajar" },
+                                onOpenHafalan = { screenKey = "hafalan" },
+                                onOpenNilai = { screenKey = "nilai" },
+                                onOpenBooking = { screenKey = "booking" },
+                            )
                         }
                         Role.PEMENTOR -> when (screenKey) {
                             "presensi" -> MentorPresensiScreen(activeGroup.name)
@@ -348,9 +355,10 @@ fun QuranovaApp(
                 }
             }
 
+            val navSelectedKey = if (role == Role.PJ && screenKey == "riwayat") "booking" else current?.key ?: ""
             QBottomBar(
                 items = screens.map { NavItem(it.key, it.label, it.icon) },
-                selectedKey = current?.key ?: "",
+                selectedKey = navSelectedKey,
                 onSelect = { screenKey = it.key },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )

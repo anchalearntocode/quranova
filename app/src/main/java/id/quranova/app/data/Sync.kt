@@ -88,7 +88,10 @@ object Sync {
             Role.DOSEN -> groups.filter { g -> classes.any { it.id == g.classId && it.dosenId == profile.id } }
                 .map { it.id }
             Role.PEMENTOR -> groups.filter { it.mentorId == profile.id }.map { it.id }
-            Role.PJ -> groups.filter { it.pjId == profile.id }.map { it.id }
+            Role.PJ -> (
+                groups.filter { it.pjId == profile.id }.map { it.id } +
+                    wl.filter { it.registeredUserId == profile.id }.mapNotNull { it.groupId }
+                )
             Role.MAHASISWA -> wl.filter { it.registeredUserId == profile.id }
                 .mapNotNull { it.groupId }
         }.distinct()

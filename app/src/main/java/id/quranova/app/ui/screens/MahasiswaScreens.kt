@@ -73,6 +73,7 @@ import id.quranova.app.ui.components.ProgressRing
 import id.quranova.app.ui.components.ProgressTrack
 import id.quranova.app.ui.components.QCard
 import id.quranova.app.ui.components.ScoreBarRow
+import id.quranova.app.ui.components.SecondaryButton
 import id.quranova.app.ui.components.SectionHead
 import id.quranova.app.ui.components.StatusPill
 import id.quranova.app.ui.components.Tone
@@ -87,6 +88,7 @@ fun MahasiswaBerandaScreen(
     onOpenBelajar: (String) -> Unit,
     onOpenHafalan: () -> Unit,
     onOpenNilai: () -> Unit,
+    onOpenBooking: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val ext = LocalExtendedColors.current
@@ -132,6 +134,10 @@ fun MahasiswaBerandaScreen(
     Spacer(Modifier.height(12.dp))
     QCard {
         CardHeader(Lucide.CalendarClock, "Jadwal bimbingan") {
+            if (onOpenBooking != null) {
+                StatusPill("PJ Kelas", Tone.DATA)
+                Spacer(Modifier.width(6.dp))
+            }
             GenderBadge(Sample.myGender ?: p.student.gender)
             if (bookedSlot != null) {
                 Spacer(Modifier.width(6.dp))
@@ -147,9 +153,20 @@ fun MahasiswaBerandaScreen(
                 Spacer(Modifier.height(8.dp))
                 StatusPill("Sesi subuh", Tone.DATA)
             }
+            if (onOpenBooking != null) {
+                Spacer(Modifier.height(14.dp))
+                SecondaryButton("Kelola War Booking", onClick = onOpenBooking)
+            }
         } else {
             Spacer(Modifier.height(12.dp))
-            EmptyFrame("Belum ada jadwal bimbingan pekan ini. Slot akan muncul setelah PJ kelas mengunci jadwal.")
+            EmptyFrame(
+                if (onOpenBooking != null) "Belum ada jadwal bimbingan pekan ini."
+                else "Belum ada jadwal bimbingan pekan ini. Slot akan muncul setelah PJ kelas mengunci jadwal.",
+            )
+            if (onOpenBooking != null) {
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton("Buka War Booking", onClick = onOpenBooking)
+            }
         }
     }
 
