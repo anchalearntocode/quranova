@@ -29,21 +29,22 @@ import id.quranova.app.data.AuthRepository
 import id.quranova.app.data.Live
 import id.quranova.app.data.Sync
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
 import com.composables.icons.lucide.Award
 import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.BookText
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.GraduationCap
+import com.composables.icons.lucide.History
 import com.composables.icons.lucide.House
+import com.composables.icons.lucide.LayoutGrid
+import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageSquareText
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.UserCheck
+import com.composables.icons.lucide.Users
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -100,44 +101,44 @@ private val mahasiswaScreens = listOf(
 )
 
 private val pjScreens = listOf(
-    ScreenDef("booking", "Booking", "War Booking", Icons.Rounded.DateRange),
-    ScreenDef("riwayat", "Riwayat", "Riwayat booking", Icons.AutoMirrored.Rounded.List),
+    ScreenDef("booking", "Booking", "War Booking", Lucide.CalendarCheck),
+    ScreenDef("riwayat", "Riwayat", "Riwayat booking", Lucide.History),
 )
 
 private val mentorScreens = listOf(
-    ScreenDef("bimbingan", "Bimbingan", "List Pementoring", Icons.AutoMirrored.Rounded.List),
-    ScreenDef("presensi", "Presensi", "Presensi", Icons.Rounded.CheckCircle),
-    ScreenDef("hafalan", "Hafalan", "Setoran hafalan", Icons.Rounded.Star),
-    ScreenDef("forum", "Forum", "Forum & tugas", Icons.Rounded.Home),
-    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Icons.Rounded.Settings),
+    ScreenDef("bimbingan", "Bimbingan", "List Pementoring", Lucide.Users),
+    ScreenDef("presensi", "Presensi", "Presensi", Lucide.CalendarCheck),
+    ScreenDef("hafalan", "Hafalan", "Setoran hafalan", Lucide.BookOpen),
+    ScreenDef("forum", "Forum", "Forum & tugas", Lucide.MessageSquareText),
+    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Lucide.ListChecks),
 )
 
 private val dosenScreens = listOf(
-    ScreenDef("ringkasan", "Ringkasan", "Ringkasan kelas", Icons.Rounded.Home),
-    ScreenDef("kelas", "Kelas & PJ", "Kelas & PJ", Icons.Rounded.Person),
-    ScreenDef("nilai", "Nilai", "Rekap nilai", Icons.Rounded.CheckCircle),
+    ScreenDef("ringkasan", "Ringkasan", "Ringkasan kelas", Lucide.House),
+    ScreenDef("kelas", "Kelas & PJ", "Kelas & PJ", Lucide.Users),
+    ScreenDef("nilai", "Nilai", "Rekap nilai", Lucide.Award),
 )
 
 private val adminScreens = listOf(
-    ScreenDef("ringkasan", "Ringkasan", "Ringkasan sistem", Icons.Rounded.Home),
-    ScreenDef("whitelist", "Whitelist", "Whitelist NIM", Icons.Rounded.Person),
-    ScreenDef("akun", "Akun", "Manajemen akun", Icons.Rounded.AccountCircle),
-    ScreenDef("kelas", "Kelas", "Manajemen kelas", Icons.Rounded.DateRange),
-    ScreenDef("bobot", "Bobot", "Bobot penilaian", Icons.Rounded.Settings),
+    ScreenDef("ringkasan", "Ringkasan", "Ringkasan sistem", Lucide.LayoutGrid),
+    ScreenDef("whitelist", "Whitelist", "Whitelist NIM", Lucide.UserCheck),
+    ScreenDef("akun", "Akun", "Manajemen akun", Lucide.Users),
+    ScreenDef("kelas", "Kelas", "Manajemen kelas", Lucide.GraduationCap),
+    ScreenDef("bobot", "Bobot", "Bobot penilaian", Lucide.SlidersHorizontal),
 )
 
 private val adminExtra = listOf(
-    ScreenDef("surah", "Surah wajib", "Surah wajib", Icons.Rounded.Star),
+    ScreenDef("surah", "Surah wajib", "Surah wajib", Lucide.BookOpen),
 )
 
 private val pementorExtra = listOf(
-    ScreenDef("jadwal", "Atur jadwal", "Atur jadwal", Icons.Rounded.DateRange),
+    ScreenDef("jadwal", "Atur jadwal", "Atur jadwal", Lucide.CalendarClock),
 )
 
 private val pjExtra = listOf(
-    ScreenDef("m-belajar", "Belajar", "Materi & tugas", Icons.AutoMirrored.Rounded.List),
-    ScreenDef("m-hafalan", "Hafalan", "Hafalan wajib", Icons.Rounded.Star),
-    ScreenDef("m-nilai", "Nilai", "Nilai saya", Icons.Rounded.CheckCircle),
+    ScreenDef("m-belajar", "Belajar", "Materi & tugas", Lucide.BookText),
+    ScreenDef("m-hafalan", "Hafalan", "Hafalan wajib", Lucide.BookOpen),
+    ScreenDef("m-nilai", "Nilai", "Nilai saya", Lucide.Award),
 )
 
 private fun screensFor(role: Role): List<ScreenDef> = when (role) {
@@ -444,7 +445,7 @@ private fun PickerDialog(
                             modifier = Modifier.weight(1f),
                         )
                         if (option == selected) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Check, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

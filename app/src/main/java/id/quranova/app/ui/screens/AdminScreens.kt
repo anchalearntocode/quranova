@@ -17,14 +17,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.EllipsisVertical
+import com.composables.icons.lucide.GraduationCap
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.UserCheck
+import com.composables.icons.lucide.Users
+import id.quranova.app.ui.components.QHeroCard
+import id.quranova.app.ui.components.TintedIconBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,89 +93,67 @@ fun AdminOverviewScreen(
     val weights = Sample.weights ?: Weights()
     val approvedCount = Sample.approvedGrades.size
 
-    PageHead("Ringkasan sistem", "KWU Mentoring · semester ${Sample.classInfo.year.ifBlank { "2026/2027" }}")
-    Text(
-        "$pending NIM whitelist belum registrasi · $approvedCount nilai akhir sudah disahkan Dosen.",
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
+    Spacer(Modifier.height(6.dp))
+    QHeroCard(
+        eyebrow = "Ringkasan sistem · KWU Mentoring",
+        title = "Semester ${Sample.classInfo.year.ifBlank { "2026/2027" }}",
+        subtitle = "$pending NIM belum registrasi · $approvedCount nilai disahkan",
+        pill = "Bobot v${Sample.weightVersion}",
+        stats = listOf(
+            "Kelas" to "${Sample.classes.size}",
+            "Mahasiswa" to "${whitelist.count { it.registered }}",
+            "Pementor" to "$mentorCount",
+        ),
     )
-
-    Spacer(Modifier.height(14.dp))
-    QCard(padding = 0) {
-        Column {
-            Row(Modifier.fillMaxWidth()) {
-                MiniStat("Kelas aktif", "${Sample.classes.size}", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                MiniStat("Mahasiswa", "${whitelist.count { it.registered }}", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                MiniStat("Pementor", "$mentorCount", Modifier.weight(1f))
-            }
-            DividerLine()
-            Row(Modifier.fillMaxWidth()) {
-                MiniStat("Surah wajib", "$surahCount", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                MiniStat("Belum registrasi", "$pending", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                MiniStat("Bobot aktif", "v${Sample.weightVersion}", Modifier.weight(1f))
-            }
-        }
-    }
 
     SectionHead("Periode berjalan")
     QCard {
         AdminRow("Total kelas", "${Sample.classes.size} kelas · ${Sample.groups.size} kelompok")
         AdminRow("Dosen pengampu", "$dosenCount dosen aktif")
         AdminRow("Pertemuan tercatat", "${Sample.classInfo.meetingNow} dari ${Sample.classInfo.meetingsTotal}")
-        AdminRow("Basis data", "Supabase Live (otomatis)")
+        AdminRow("Surah wajib", "$surahCount surah")
     }
 
     SectionHead("Master data")
     QCard(padding = 0) {
         Column {
-            MasterRow("Whitelist NIM", "${whitelist.size} NIM · $pending belum", onClick = onOpenWhitelist)
+            MasterRow("Whitelist NIM", "${whitelist.size} NIM · $pending belum", Lucide.UserCheck, onClick = onOpenWhitelist)
             Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-            MasterRow("Manajemen akun", "$managerCount akun · Dosen, Pementor, PJ", onClick = onOpenAkun)
+            MasterRow("Manajemen akun", "$managerCount akun", Lucide.Users, onClick = onOpenAkun)
             Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-            MasterRow("Manajemen kelas", "${Sample.classes.size} kelas · ${Sample.groups.size} kelompok", onClick = onOpenKelas)
+            MasterRow("Manajemen kelas", "${Sample.classes.size} kelas · ${Sample.groups.size} kelompok", Lucide.GraduationCap, onClick = onOpenKelas)
             Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-            MasterRow("Bobot penilaian", "v${Sample.weightVersion} · total ${weights.total}%", onClick = onOpenBobot)
+            MasterRow("Bobot penilaian", "v${Sample.weightVersion} · total ${weights.total}%", Lucide.SlidersHorizontal, onClick = onOpenBobot)
             Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-            MasterRow("Surah wajib", "$surahCount surah · urutan 90–114", onClick = onOpenSurah)
+            MasterRow("Surah wajib", "$surahCount surah · 90–114", Lucide.BookOpen, onClick = onOpenSurah)
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "Perubahan bobot membuat versi baru. Nilai yang sudah disahkan tetap memakai versi saat pengesahan.",
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
 private fun AdminRow(label: String, value: String) {
+    val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = cs.onSurface)
     }
 }
 
 @Composable
 private fun BackupRow(label: String, size: String, isLatest: Boolean, onRestore: (() -> Unit)? = null) {
+    val cs = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(label, fontFamily = GeistMono, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+            Text(label, fontFamily = GeistMono, fontSize = 12.sp, color = cs.onSurface)
             Spacer(Modifier.height(2.dp))
-            Text(size, fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(size, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
         }
         when {
             isLatest -> StatusPill("Terkini", Tone.POSITIVE)
             onRestore != null -> Text(
                 "Pulihkan",
-                fontSize = 12.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelMedium,
+                color = cs.primary,
                 modifier = Modifier
                     .padding(vertical = 6.dp, horizontal = 4.dp)
                     .clickable { onRestore() },
@@ -176,16 +164,29 @@ private fun BackupRow(label: String, size: String, isLatest: Boolean, onRestore:
 }
 
 @Composable
-private fun MasterRow(label: String, meta: String, onClick: (() -> Unit)?) {
+private fun MasterRow(label: String, meta: String, icon: ImageVector, onClick: (() -> Unit)?) {
+    val cs = MaterialTheme.colorScheme
     Row(
         Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-        Text(meta, fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        TintedIconBox(icon)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
+            Spacer(Modifier.height(2.dp))
+            Text(meta, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = Lucide.ChevronRight,
+            contentDescription = null,
+            tint = cs.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 
@@ -447,24 +448,24 @@ private fun WhitelistRow(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Rounded.MoreVert,
+                    Lucide.EllipsisVertical,
                     contentDescription = "Aksi untuk ${entry.name}",
-                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 DropdownMenuItem(
-                    text = { Text("Edit", fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    text = { Text("Edit", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     onClick = {
                         expanded = false
                         onEdit()
                     },
                 )
                 DropdownMenuItem(
-                    text = { Text("Hapus", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error) },
-                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                    text = { Text("Hapus", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Lucide.Trash2, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp)) },
                     onClick = {
                         expanded = false
                         onDelete()

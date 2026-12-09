@@ -21,8 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Users
+import com.composables.icons.lucide.X
+import id.quranova.app.ui.components.QHeroCard
+import id.quranova.app.ui.components.TintedIconBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -98,56 +101,30 @@ fun DosenOverviewScreen(
         .map { l -> l to list.count { it.letter(w) == l } }
         .filter { it.second > 0 }
 
-    PageHead("Ringkasan kelas", "$classShort · ${list.size} mahasiswa · ${Sample.classes.size} kelas diampu")
-    val hafalanNote = if (belumSyarat == list.size) {
-        "belum ada yang memenuhi syarat hafalan nilai A (20 surah)"
-    } else {
-        "$belumSyarat belum memenuhi syarat hafalan nilai A (20 surah)"
-    }
-    Text(
-        "$below60 mahasiswa di bawah 60; $hafalanNote." +
-            if (locked > 0) " $locked nilai A tertahan syarat hafalan/mentoring." else "",
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
-    )
-
-    Spacer(Modifier.height(14.dp))
-    PrimaryButton("Tinjau rekap nilai", onClick = onOpenNilai)
-
-    Spacer(Modifier.height(14.dp))
-    QCard(padding = 0) {
-        Row(Modifier.fillMaxWidth()) {
-            MiniStat("Rata-rata", fmt1(avg), Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-            MiniStat("Hadir", "${fmtScore(avgHadir)}%", Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-            MiniStat("Hafalan", "${fmtScore(avgHafalan)}%", Modifier.weight(1f))
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "Kontribusi 20% ke nilai mata kuliah Agama: rata-rata ${fmt1(avg * 0.2)} dari ${fmt1(avg)}.",
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+    val cs = MaterialTheme.colorScheme
+    Spacer(Modifier.height(6.dp))
+    QHeroCard(
+        eyebrow = "Ringkasan kelas",
+        title = classShort,
+        subtitle = "${list.size} mahasiswa · ${Sample.classes.size} kelas diampu" +
+            if (locked > 0) " · $locked nilai A tertahan" else "",
+        pill = "Bobot v${Sample.weightVersion}",
+        stats = listOf(
+            "Rata-rata" to fmt1(avg),
+            "Hadir" to "${fmtScore(avgHadir)}%",
+            "Hafalan" to "${fmtScore(avgHafalan)}%",
+        ),
+        actionLabel = "Tinjau rekap nilai",
+        onAction = onOpenNilai,
     )
 
     SectionHead("Sebaran nilai rekomendasi")
     QCard {
         if (letters.isEmpty()) {
-            Text("Belum ada nilai terekap.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            EmptyFrame("Belum ada nilai terekap")
         } else {
             DistributionBars(letters, labelWidth = 32)
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Huruf dihitung dari bobot v${Sample.weightVersion}. A hanya jika ≥20 surah dan mentoring di atas C.",
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 
     SectionHead("Kelompok", action = "Kelas & PJ", onAction = onOpenKelas)
@@ -156,14 +133,17 @@ fun DosenOverviewScreen(
         val groupAvg = if (members.isEmpty()) 0.0 else members.map { it.recommended(w) }.average()
         QCard(modifier = Modifier.padding(bottom = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TintedIconBox(Lucide.Users)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(group.name, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                    Text(group.name, style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
                     Spacer(Modifier.height(2.dp))
-                    Text("${group.mentor} · PJ ${group.pj}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("${group.mentor} · PJ ${group.pj}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Text(fmt1(groupAvg), fontFamily = GeistMono, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Text("${members.size} mahasiswa", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(fmt1(groupAvg), fontFamily = GeistMono, fontSize = 15.sp, color = cs.onSurface)
+                    Text("${members.size} mhs", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
             }
         }
@@ -524,7 +504,7 @@ private fun DosenGradeSheet(
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Rekap nilai", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                        Icon(Lucide.X, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 Text(p.student.name, fontSize = 22.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
