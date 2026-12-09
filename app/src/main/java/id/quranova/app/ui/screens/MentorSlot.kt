@@ -37,6 +37,7 @@ import id.quranova.app.ui.components.PageHead
 import id.quranova.app.ui.components.PrimaryButton
 import id.quranova.app.ui.components.QCard
 import id.quranova.app.ui.components.QConfirmDialog
+import id.quranova.app.ui.components.QHeroCard
 import id.quranova.app.ui.components.SecondaryButton
 import id.quranova.app.ui.components.SectionHead
 import id.quranova.app.ui.components.StatusPill
@@ -75,32 +76,22 @@ fun MentorSlotScreen(groupName: String) {
     var addOpen by remember { mutableStateOf(false) }
     var deleteSlot by remember { mutableStateOf<Slot?>(null) }
 
-    PageHead("Atur jadwal", "$groupName · $mentorName")
-    Text(
-        "Publikasikan maksimal tiga slot per pekan. Slot yang terbit langsung muncul di War Booking PJ kelas.",
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
+    Spacer(Modifier.height(6.dp))
+    QHeroCard(
+        eyebrow = "Atur jadwal · $groupName",
+        title = "$published / $MAX_SLOTS slot terbit",
+        subtitle = if (weekCount >= MAX_SLOTS) {
+            "Batas slot pekan ini tercapai"
+        } else {
+            "Sisa ${MAX_SLOTS - weekCount} slot lagi untuk pekan ini"
+        },
+        pill = if (subuhCount > 0) "$subuhCount subuh" else mentorName,
+        stats = listOf(
+            "Terbit" to "$published",
+            "Pekan ini" to "$weekCount/$MAX_SLOTS",
+            "Subuh" to "$subuhCount",
+        ),
     )
-
-    Spacer(Modifier.height(14.dp))
-    QCard {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("$published", fontFamily = GeistMono, fontSize = 28.sp, lineHeight = 32.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-            Text("  dari $MAX_SLOTS slot terbit", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
-            Spacer(Modifier.weight(1f))
-            Text("$subuhCount subuh", fontFamily = GeistMono, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            if (weekCount >= MAX_SLOTS) "Batas tiga slot pekan ini tercapai. Hapus slot kosong untuk membuat yang baru."
-            else "Sisa ${MAX_SLOTS - weekCount} slot lagi bisa ditambahkan pekan ini.",
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 
     SectionHead("Slot pekan ini")
     if (mySlots.isEmpty()) {

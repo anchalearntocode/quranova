@@ -38,16 +38,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Star
+import com.composables.icons.lucide.Award
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.ChevronLeft
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mail
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.User
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -111,21 +110,21 @@ private val ONBOARDING_SLIDES = listOf(
         eyebrow = "QURANOVA LMS",
         title = "Mentoring Al-Qur'an lebih terstruktur",
         body = "Pantau jadwal bimbingan, presensi 16 pertemuan, dan perkembangan mentoring langsung dalam satu aplikasi.",
-        mainIcon = Icons.Rounded.DateRange,
+        mainIcon = Lucide.CalendarClock,
         badgeLabel = "16 Pertemuan",
     ),
     OnboardingSlide(
         eyebrow = "HAFALAN WAJIB",
         title = "Setoran 25 surah langsung ke Pementor",
         body = "Rekam video bacaan, terima catatan perbaikan tajwid, dan pantau syarat nilai A secara transparan.",
-        mainIcon = Icons.Rounded.Star,
+        mainIcon = Lucide.BookOpen,
         badgeLabel = "25 Surah Wajib",
     ),
     OnboardingSlide(
         eyebrow = "EVALUASI & NILAI",
         title = "Tugas, kuis, dan nilai akhir terintegrasi",
         body = "Kerjakan tugas rangkuman, ikuti kuis latihan otomatis, hingga pengesahan nilai akhir oleh Dosen.",
-        mainIcon = Icons.Rounded.CheckCircle,
+        mainIcon = Lucide.Award,
         badgeLabel = "Live Supabase",
     ),
 )
@@ -562,10 +561,10 @@ private fun AuthFormScreen(
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                        imageVector = Lucide.ChevronLeft,
                         contentDescription = "Kembali",
                         tint = HeroOnDarkPrimary,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
                 Spacer(Modifier.weight(1f))
@@ -673,7 +672,7 @@ private fun AuthFormScreen(
                                 onChange = { nim = it },
                                 placeholder = "Contoh: 47124001",
                                 keyboard = KeyboardType.Number,
-                                leadingIcon = Icons.Rounded.Person,
+                                leadingIcon = Lucide.User,
                             )
                             Spacer(Modifier.height(14.dp))
                             AuthField(
@@ -681,7 +680,7 @@ private fun AuthFormScreen(
                                 value = name,
                                 onChange = { name = it },
                                 placeholder = "Sesuai data akademik",
-                                leadingIcon = Icons.Rounded.Person,
+                                leadingIcon = Lucide.User,
                             )
                             Spacer(Modifier.height(14.dp))
                         }
@@ -716,7 +715,7 @@ private fun AuthFormScreen(
                                     onClick = { manualEmail = true; email = "" },
                                     contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                                 ) {
-                                    Icon(Icons.Rounded.Edit, contentDescription = null, tint = cs.primary, modifier = Modifier.size(16.dp))
+                                    Icon(Lucide.Pencil, contentDescription = null, tint = cs.primary, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Pakai email sendiri", style = MaterialTheme.typography.labelMedium, color = cs.primary)
                                 }
@@ -729,7 +728,7 @@ private fun AuthFormScreen(
                                 onChange = { email = it.trim() },
                                 placeholder = "nama@pnup.ac.id",
                                 keyboard = KeyboardType.Email,
-                                leadingIcon = Icons.Rounded.Email,
+                                leadingIcon = Lucide.Mail,
                             )
                             if (registerMode) {
                                 Spacer(Modifier.height(4.dp))
@@ -751,7 +750,7 @@ private fun AuthFormScreen(
                             onChange = { password = it },
                             placeholder = "Minimal 6 karakter",
                             keyboard = KeyboardType.Password,
-                            leadingIcon = Icons.Rounded.Lock,
+                            leadingIcon = Lucide.Lock,
                             password = true,
                             passwordVisible = passwordVisible,
                             onTogglePassword = { passwordVisible = !passwordVisible },

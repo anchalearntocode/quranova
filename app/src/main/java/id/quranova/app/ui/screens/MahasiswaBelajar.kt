@@ -25,16 +25,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Upload
+import com.composables.icons.lucide.Video
+import com.composables.icons.lucide.X
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import id.quranova.app.ui.components.TintedIconBox
+import id.quranova.app.ui.theme.HeroChipBg
+import id.quranova.app.ui.theme.HeroOnDarkPrimary
+import id.quranova.app.ui.theme.HeroOnDarkSecondary
+import id.quranova.app.ui.theme.QBrush
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -585,6 +600,7 @@ private fun SurahDetailDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SetoranDialog(
     surah: id.quranova.app.data.Surah,
@@ -594,6 +610,9 @@ private fun SetoranDialog(
     onSubmit: (ByteArray, String, String) -> Unit,
 ) {
     val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+    val ext = LocalExtendedColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var pickedName by remember { mutableStateOf<String?>(null) }
     var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
     var pickedMime by remember { mutableStateOf("video/mp4") }
@@ -630,107 +649,253 @@ private fun SetoranDialog(
         }
     }
 
-    Sheet(onClose = onClose) {
-        val cs = MaterialTheme.colorScheme
-        val ext = LocalExtendedColors.current
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Setor hafalan", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Box(
-                Modifier
-                    .background(ext.videoBadge.container, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+    ModalBottomSheet(
+        onDismissRequest = { if (!busy) onClose() },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = cs.surface,
+        scrimColor = Color.Black.copy(alpha = 0.45f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.outlineVariant) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            // Header surah: badge nomor + Latin/ayat di kiri, tulisan Arab Amiri di kanan
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Video", style = MaterialTheme.typography.labelSmall, color = ext.videoBadge.onContainer)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("${surah.latin} · ${surah.ayah} ayat", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
-        Spacer(Modifier.height(6.dp))
-        Text(surah.arabic, style = QuranTextStyles.arabicSurahTitle, color = cs.onSurface)
-        if (!memorization?.note.isNullOrBlank()) {
-            Spacer(Modifier.height(14.dp))
-            val isRevision = memorization?.status == MemorizationStatus.PERLU_PERBAIKAN
-            val noteBg = if (isRevision) ext.hafalanRevisi.container else cs.surfaceVariant
-            val noteFg = if (isRevision) ext.hafalanRevisi.onContainer else cs.onSurface
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(noteBg, MaterialTheme.shapes.medium)
-                    .padding(14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(QBrush.hero),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
-                        if (isRevision) "Keterangan perbaikan Pementor" else "Catatan Pementor",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = noteFg,
-                        modifier = Modifier.weight(1f),
+                        text = surah.number.toString(),
+                        fontFamily = GeistMono,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HeroOnDarkPrimary,
                     )
-                    if (memorization?.score != null) {
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = surah.latin,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${surah.ayah} ayat · Setoran video",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = surah.arabic,
+                    style = QuranTextStyles.arabicSurahTitle,
+                    color = cs.onSurface,
+                )
+            }
+
+            if (!memorization?.note.isNullOrBlank()) {
+                Spacer(Modifier.height(14.dp))
+                val isRevision = memorization?.status == MemorizationStatus.PERLU_PERBAIKAN
+                val noteBg = if (isRevision) ext.hafalanRevisi.container else cs.surfaceVariant
+                val noteFg = if (isRevision) ext.hafalanRevisi.onContainer else cs.onSurface
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(noteBg)
+                        .padding(14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "Nilai ${fmtScore(memorization.score)}",
-                            fontFamily = GeistMono,
-                            fontSize = 11.sp,
+                            if (isRevision) "Catatan perbaikan Pementor" else "Catatan Pementor",
+                            style = MaterialTheme.typography.labelMedium,
                             color = noteFg,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (memorization?.score != null) {
+                            Text(
+                                "Nilai ${fmtScore(memorization.score)}",
+                                fontFamily = GeistMono,
+                                fontSize = 11.sp,
+                                color = noteFg,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        memorization!!.note!!,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = noteFg,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            if (pickedBytes != null) {
+                val sizeLabel = if (pickedBytes!!.size < 1024 * 1024) {
+                    "${(pickedBytes!!.size / 1024).coerceAtLeast(1)} KB"
+                } else {
+                    "${fmt1(pickedBytes!!.size / (1024.0 * 1024.0))} MB"
+                }
+                QCard(padding = 14) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TintedIconBox(Lucide.Video)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                pickedName ?: "video.mp4",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = cs.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "$sizeLabel · siap dikirim",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = cs.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        TextAction("Ganti", onClick = { pickedBytes = null; pickedName = null })
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton(
+                    if (busy) "Mengunggah…" else "Kirim setoran",
+                    onClick = { pickedBytes?.let { onSubmit(it, pickedName ?: "video.mp4", pickedMime) } },
+                    enabled = !busy,
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Kartu Rekam Video (Navy-Slate Hero)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(QBrush.hero)
+                            .clickable {
+                                val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
+                                    putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 1)
+                                }
+                                if (intent.resolveActivity(context.packageManager) != null) {
+                                    recordVideo.launch(intent)
+                                } else {
+                                    Toast.makeText(context, "Kamera tidak tersedia, unggah dari galeri", Toast.LENGTH_LONG).show()
+                                }
+                            }
+                            .padding(vertical = 18.dp, horizontal = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(HeroChipBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Lucide.Video,
+                                contentDescription = null,
+                                tint = HeroOnDarkPrimary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Rekam video",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = HeroOnDarkPrimary,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Kamera langsung",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = HeroOnDarkSecondary,
+                            maxLines = 1,
+                        )
+                    }
+
+                    // Kartu Unggah Video (Outlined Surface)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(cs.surfaceVariant.copy(alpha = 0.5f))
+                            .border(1.dp, cs.outlineVariant, RoundedCornerShape(16.dp))
+                            .clickable { pickVideo.launch(arrayOf("video/*")) }
+                            .padding(vertical = 18.dp, horizontal = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(cs.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Lucide.Upload,
+                                contentDescription = null,
+                                tint = cs.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Unggah video",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = cs.onSurface,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "Dari galeri",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    memorization!!.note!!,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = noteFg,
-                )
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        Text(
-            "Rekam bacaanmu atau unggah video yang sudah ada. Video langsung dikirim ke Pementor untuk dinilai.",
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
-        if (pickedBytes != null) {
-            QCard(padding = 14) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(pickedName ?: "video.mp4", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(2.dp))
-                        Text("${(pickedBytes!!.size / (1024 * 1024))} MB · siap diunggah", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    TextAction("Ganti", onClick = { pickedBytes = null; pickedName = null })
+
+            if (error != null) {
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(ext.statusRejected.container)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = error!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.statusRejected.onContainer,
+                    )
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            PrimaryButton(
-                if (busy) "Mengunggah…" else "Kirim setoran",
-                onClick = { pickedBytes?.let { onSubmit(it, pickedName ?: "video.mp4", pickedMime) } },
-                enabled = !busy,
-            )
-        } else {
-            PrimaryButton("Rekam video", onClick = {
-                val intent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
-                    putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 1)
-                }
-                if (intent.resolveActivity(context.packageManager) != null) recordVideo.launch(intent) else
-                    Toast.makeText(context, "Kamera tidak tersedia, unggah berkas saja", Toast.LENGTH_LONG).show()
-            })
-            Spacer(Modifier.height(8.dp))
-            SecondaryButton("Unggah video dari galeri", onClick = { pickVideo.launch(arrayOf("video/*")) })
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Rekaman kamera disimpan di galeri; pilih berkasnya lewat tombol unggah.",
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
-        if (error != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(error!!, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-        }
-        Spacer(Modifier.height(20.dp))
-        SecondaryButton("Tutup", onClick = onClose)
     }
 }
 
@@ -1179,7 +1344,7 @@ private fun Sheet(onClose: () -> Unit, content: @Composable () -> Unit) {
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("QURANOVA", style = MaterialTheme.typography.titleSmall, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
                     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = cs.primary, modifier = Modifier.size(24.dp))
+                        Icon(Lucide.X, contentDescription = "Tutup", tint = cs.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 content()

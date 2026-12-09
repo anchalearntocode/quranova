@@ -21,8 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import com.composables.icons.lucide.Award
 import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.BookText
@@ -33,6 +31,7 @@ import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
+import com.composables.icons.lucide.X
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.quranova.app.ui.components.CardHeader
@@ -57,11 +56,15 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.quranova.app.data.AttendanceSession
+import id.quranova.app.data.Live
 import id.quranova.app.data.Sample
 import id.quranova.app.data.Weights
 import id.quranova.app.ui.components.AttendanceKind
 import id.quranova.app.ui.components.AttendanceStrip
+import id.quranova.app.ui.components.BerandaSkeleton
 import id.quranova.app.ui.components.DividerLine
+import id.quranova.app.ui.components.EmptyFrame
+import id.quranova.app.ui.components.EmptyStateCard
 import id.quranova.app.ui.components.GenderBadge
 import id.quranova.app.ui.components.HeroScoreCard
 import id.quranova.app.ui.components.PageHead
@@ -70,6 +73,7 @@ import id.quranova.app.ui.components.ProgressRing
 import id.quranova.app.ui.components.ProgressTrack
 import id.quranova.app.ui.components.QCard
 import id.quranova.app.ui.components.ScoreBarRow
+import id.quranova.app.ui.components.SecondaryButton
 import id.quranova.app.ui.components.SectionHead
 import id.quranova.app.ui.components.StatusPill
 import id.quranova.app.ui.components.Tone
@@ -84,6 +88,7 @@ fun MahasiswaBerandaScreen(
     onOpenBelajar: (String) -> Unit,
     onOpenHafalan: () -> Unit,
     onOpenNilai: () -> Unit,
+    onOpenBooking: (() -> Unit)? = null,
 ) {
     val cs = MaterialTheme.colorScheme
     val ext = LocalExtendedColors.current
@@ -100,21 +105,39 @@ fun MahasiswaBerandaScreen(
     }
     var attendanceOpen by remember { mutableStateOf(false) }
 
+    if (!Live.synced) {
+        Spacer(Modifier.height(6.dp))
+        if (Live.syncing || Live.lastError == null) {
+            BerandaSkeleton()
+        } else {
+            EmptyStateCard(
+                title = "Gagal memuat data",
+                description = Live.lastError
+                    ?: "Periksa koneksi internet lalu tarik layar untuk memuat ulang.",
+            )
+        }
+        return
+    }
+
     Spacer(Modifier.height(6.dp))
     MahasiswaQuickMenuGrid(
         items = listOf(
-            QuickMenuAction("Tugas", Lucide.NotebookPen) { onOpenBelajar("Tugas") },
-            QuickMenuAction("Materi", Lucide.BookText) { onOpenBelajar("Materi") },
-            QuickMenuAction("Kuis", Lucide.ListChecks) { onOpenBelajar("Kuis") },
-            QuickMenuAction("Hafalan", Lucide.BookOpen, onOpenHafalan),
-            QuickMenuAction("Presensi", Lucide.CalendarCheck) { attendanceOpen = true },
-            QuickMenuAction("Nilai", Lucide.Award, onOpenNilai),
+            QuickMenuAction("Tugas", Lucide.NotebookPen, MenuTone.NAVY) { onOpenBelajar("Tugas") },
+            QuickMenuAction("Materi", Lucide.BookText, MenuTone.SLATE) { onOpenBelajar("Materi") },
+            QuickMenuAction("Kuis", Lucide.ListChecks, MenuTone.VIOLET) { onOpenBelajar("Kuis") },
+            QuickMenuAction("Hafalan", Lucide.BookOpen, MenuTone.EMERALD, onOpenHafalan),
+            QuickMenuAction("Presensi", Lucide.CalendarCheck, MenuTone.AMBER) { attendanceOpen = true },
+            QuickMenuAction("Nilai", Lucide.Award, MenuTone.DEEP, onOpenNilai),
         ),
     )
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(12.dp))
     QCard {
         CardHeader(Lucide.CalendarClock, "Jadwal bimbingan") {
+            if (onOpenBooking != null) {
+                StatusPill("PJ Kelas", Tone.DATA)
+                Spacer(Modifier.width(6.dp))
+            }
             GenderBadge(Sample.myGender ?: p.student.gender)
             if (bookedSlot != null) {
                 Spacer(Modifier.width(6.dp))
@@ -130,18 +153,29 @@ fun MahasiswaBerandaScreen(
                 Spacer(Modifier.height(8.dp))
                 StatusPill("Sesi subuh", Tone.DATA)
             }
+            if (onOpenBooking != null) {
+                Spacer(Modifier.height(14.dp))
+                SecondaryButton("Kelola War Booking", onClick = onOpenBooking)
+            }
         } else {
-            Spacer(Modifier.height(8.dp))
-            Text("Belum ada jadwal pekan ini", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(12.dp))
+            EmptyFrame(
+                if (onOpenBooking != null) "Belum ada jadwal bimbingan pekan ini."
+                else "Belum ada jadwal bimbingan pekan ini. Slot akan muncul setelah PJ kelas mengunci jadwal.",
+            )
+            if (onOpenBooking != null) {
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton("Buka War Booking", onClick = onOpenBooking)
+            }
         }
     }
 
-    Spacer(Modifier.height(14.dp))
-    if (nextTask != null) {
-        QCard {
-            CardHeader(Lucide.NotebookPen, "Tugas terdekat") {
-                StatusPill(nextTask.dueNote, Tone.WARNING)
-            }
+    Spacer(Modifier.height(12.dp))
+    QCard {
+        CardHeader(Lucide.NotebookPen, "Tugas terdekat") {
+            if (nextTask != null) StatusPill(nextTask.dueNote, Tone.WARNING)
+        }
+        if (nextTask != null) {
             Spacer(Modifier.height(8.dp))
             Text(
                 nextTask.title,
@@ -164,10 +198,13 @@ fun MahasiswaBerandaScreen(
             )
             Spacer(Modifier.height(16.dp))
             PrimaryButton("Kumpulkan tugas", onClick = { onOpenBelajar("Tugas") })
+        } else {
+            Spacer(Modifier.height(12.dp))
+            EmptyFrame("Semua tugas sudah terkumpul. Tugas baru akan tampil di sini saat diberikan pementor.")
         }
     }
 
-    Spacer(Modifier.height(14.dp))
+    Spacer(Modifier.height(12.dp))
     HeroScoreCard(
         label = if (approved != null) "Nilai akhir disahkan" else "Nilai",
         score = fmt1(score),
@@ -191,47 +228,62 @@ fun MahasiswaBerandaScreen(
 
     SectionHead("Kehadiran", action = "Riwayat", onAction = { attendanceOpen = true })
     QCard(onClick = { attendanceOpen = true }) {
+        val pct = p.attendancePct
+        val pctPair = when {
+            pct >= 75.0 -> ext.statusVerified
+            pct >= 50.0 -> ext.statusPending
+            else -> ext.statusRejected
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(
+                        "${p.hadir}",
+                        fontFamily = GeistMono,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = cs.onSurface,
+                    )
+                    Text(
+                        " / ${p.meetingsHeld} pertemuan",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
                 Text(
-                    "${p.hadir}",
-                    fontFamily = GeistMono,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = cs.onSurface,
-                )
-                Text(
-                    " / ${p.meetingsHeld} pertemuan",
-                    style = MaterialTheme.typography.bodySmall,
+                    "Kehadiran bimbingan pekanan",
+                    style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(cs.surfaceVariant)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .background(pctPair.container)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Text(
-                    "${fmtScore(p.attendancePct)}%",
+                    "${fmtScore(pct)}%",
                     fontFamily = GeistMono,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = cs.onSurface,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = pctPair.onContainer,
                 )
             }
         }
         Spacer(Modifier.height(14.dp))
         AttendanceStrip(p.attendance, showLegend = false)
+        if (p.meetingsHeld == 0) {
+            Spacer(Modifier.height(10.dp))
+            EmptyFrame("Belum ada pertemuan tercatat. Presensi diisi pementor setiap sesi bimbingan.")
+        }
+        Spacer(Modifier.height(14.dp))
+        DividerLine()
         Spacer(Modifier.height(12.dp))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(cs.surfaceVariant.copy(alpha = 0.45f))
-                .border(1.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
-                .padding(vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AttendanceCountCell(
@@ -240,14 +292,12 @@ fun MahasiswaBerandaScreen(
                 label = "Hadir",
                 modifier = Modifier.weight(1f),
             )
-            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
             AttendanceCountCell(
                 dotColor = cs.secondary.copy(alpha = 0.65f),
                 count = izinCount,
                 label = "Izin",
                 modifier = Modifier.weight(1f),
             )
-            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
             AttendanceCountCell(
                 dotColor = Color.Transparent,
                 borderColor = cs.outline,
@@ -255,7 +305,6 @@ fun MahasiswaBerandaScreen(
                 label = "Sakit",
                 modifier = Modifier.weight(1f),
             )
-            Box(Modifier.width(1.dp).height(24.dp).background(cs.outlineVariant))
             AttendanceCountCell(
                 dotColor = cs.error.copy(alpha = 0.78f),
                 count = alpaCount,
@@ -286,18 +335,26 @@ fun MahasiswaBerandaScreen(
                     )
                 }
                 Spacer(Modifier.height(6.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (reachedTargetA) ext.statusVerified.container else cs.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                ) {
-                    Text(
-                        text = if (reachedTargetA) "Target A tercapai" else "Target A · ${Sample.weightMinSurah} surah",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (reachedTargetA) ext.statusVerified.onContainer else cs.onSurfaceVariant,
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (reachedTargetA) ext.statusVerified.container else cs.surfaceVariant)
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = if (reachedTargetA) "Target A tercapai" else "Target A · ${Sample.weightMinSurah} surah",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (reachedTargetA) ext.statusVerified.onContainer else cs.onSurfaceVariant,
+                        )
+                    }
                 }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Hafalan 25 surah wajib",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                )
             }
             Spacer(Modifier.width(12.dp))
             ProgressRing(
@@ -394,11 +451,7 @@ fun MahasiswaBerandaScreen(
     SectionHead("Kuis latihan", action = "Kerjakan", onAction = { onOpenBelajar("Kuis") })
     QCard {
         if (Sample.quizzes.isEmpty()) {
-            Text(
-                "Belum ada kuis",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
+            EmptyFrame("Belum ada kuis aktif. Kuis baru muncul setelah dibuka dosen pengampu.")
         }
         Sample.quizzes.forEachIndexed { index, quiz ->
             if (index > 0) {
@@ -542,41 +595,59 @@ private fun HafalanMilestoneBar(passed: Int, targetA: Int) {
 private data class QuickMenuAction(
     val label: String,
     val icon: ImageVector,
+    val tone: MenuTone,
     val onClick: () -> Unit,
 )
+
+/** Warna menu cepat diambil dari token semantik, bukan hex langsung. */
+private enum class MenuTone { NAVY, SLATE, VIOLET, EMERALD, AMBER, DEEP }
+
+@Composable
+private fun menuToneColors(tone: MenuTone): Pair<Color, Color> {
+    val cs = MaterialTheme.colorScheme
+    val ext = LocalExtendedColors.current
+    return when (tone) {
+        MenuTone.NAVY -> cs.primaryContainer to cs.onPrimaryContainer
+        MenuTone.SLATE -> cs.secondaryContainer to cs.onSecondaryContainer
+        MenuTone.VIOLET -> ext.videoBadge.container to ext.videoBadge.onContainer
+        MenuTone.EMERALD -> cs.tertiaryContainer to cs.onTertiaryContainer
+        MenuTone.AMBER -> ext.statusPending.container to ext.statusPending.onContainer
+        MenuTone.DEEP -> ext.slotBooked.container to ext.slotBooked.onContainer
+    }
+}
 
 @Composable
 private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
     val cs = MaterialTheme.colorScheme
     val rows = items.chunked(3)
-    QCard(padding = 16) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    QCard(padding = 14) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             rows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     rowItems.forEach { item ->
+                        val (bg, fg) = menuToneColors(item.tone)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .clickable(onClick = item.onClick)
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                                .padding(vertical = 8.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(cs.primary)
-                                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.25f), CircleShape),
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(bg),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = item.label,
-                                    tint = cs.onPrimary,
+                                    tint = fg,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
@@ -619,7 +690,7 @@ private fun AttendanceHistoryDialog(sessions: List<AttendanceSession>, onClose: 
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Riwayat presensi", style = MaterialTheme.typography.titleSmall, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
                     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = cs.primary, modifier = Modifier.size(24.dp))
+                        Icon(Lucide.X, contentDescription = "Tutup", tint = cs.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 Text("Kehadiran", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)

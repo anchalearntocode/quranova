@@ -21,8 +21,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
+import id.quranova.app.ui.components.QHeroCard
+import id.quranova.app.ui.components.TintedIconBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -97,47 +101,43 @@ fun MentorBimbinganScreen(
     val mentorScores = remember { mutableStateMapOf<String, Double>() }
     val lagging = list.minByOrNull { it.recommended(w) }
 
-    PageHead("List Pementoring", "$groupName · ${list.size} mahasiswa · ${Sample.classInfo.meetingsTotal} pertemuan")
-    Text(
-        if (lagging != null) {
-            "${lagging.student.name} tertinggal: ${lagging.hadir} dari ${lagging.meetingsHeld} hadir, " +
-                "${lagging.surahPassed} surah lulus, nilai rekomendasi ${fmt1(lagging.recommended(w))}."
-        } else {
-            "Belum ada mahasiswa terdaftar pada kelompok $groupName."
-        },
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
+    val cs = MaterialTheme.colorScheme
+    Spacer(Modifier.height(6.dp))
+    QHeroCard(
+        eyebrow = "List Pementoring",
+        title = groupName,
+        subtitle = "${list.size} mahasiswa · ${Sample.classInfo.meetingsTotal} pertemuan",
+        pill = "$mySlotCount/3 slot",
+        stats = listOf(
+            "Hadir" to "${fmtScore(avgHadir)}%",
+            "Tugas" to "$tugasDone/$tugasTotal",
+            "Rata-rata" to fmt1(avgScore),
+        ),
+        actionLabel = "Catat presensi",
+        onAction = onOpenPresensi,
     )
 
-    Spacer(Modifier.height(14.dp))
-    PrimaryButton("Catat presensi", onClick = onOpenPresensi)
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(12.dp))
     QCard(onClick = onOpenJadwal) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            TintedIconBox(Lucide.CalendarClock)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Atur jadwal bimbingan", fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                Text("Atur jadwal bimbingan", style = MaterialTheme.typography.titleSmall, color = cs.onSurface)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "$mySlotCount dari 3 slot dipublikasikan untuk War Booking PJ",
-                    fontSize = 11.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    "$mySlotCount dari 3 slot terbit",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Text("Buka", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-        }
-    }
-
-    Spacer(Modifier.height(14.dp))
-    QCard(padding = 0) {
-        Row(Modifier.fillMaxWidth()) {
-            MiniStat("Hadir", "${fmtScore(avgHadir)}%", Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-            MiniStat("Tugas", "$tugasDone/$tugasTotal", Modifier.weight(1f))
-            Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-            MiniStat("Rata-rata", fmt1(avgScore), Modifier.weight(1f))
+            Icon(
+                imageVector = Lucide.ChevronRight,
+                contentDescription = null,
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 
@@ -163,46 +163,46 @@ fun MentorBimbinganScreen(
                     Modifier
                         .fillMaxWidth()
                         .clickable { openStudent = p }
-                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text(p.student.name, fontSize = 14.sp, lineHeight = 19.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(3.dp))
+                        Text(p.student.name, style = MaterialTheme.typography.titleSmall, color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             "${p.hadir}/${p.meetingsHeld} hadir · ${p.tugasDone}/${p.tugasTotal} tugas · ${p.surahPassed}/25 surah",
-                            fontSize = 11.sp,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(horizontalAlignment = Alignment.End) {
-                        Text(fmt1(score), fontFamily = GeistMono, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                        Text(fmt1(score), fontFamily = GeistMono, fontSize = 14.sp, color = cs.onSurface)
                         Spacer(Modifier.height(2.dp))
                         if (capped) {
                             StatusPill("A terkunci", Tone.WARNING)
                         } else {
-                            Text(letter, fontSize = 11.sp, color = if (score < 60) androidx.compose.material3.MaterialTheme.colorScheme.error else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(letter, style = MaterialTheme.typography.labelSmall, color = if (score < 60) cs.error else cs.onSurfaceVariant)
                         }
                     }
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Lucide.ChevronRight,
+                        contentDescription = null,
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
             }
             if (rows.isEmpty()) {
                 Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("Tidak ada mahasiswa yang cocok dengan pencarian.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tidak ada mahasiswa yang cocok.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
             }
         }
     }
-    Spacer(Modifier.height(10.dp))
-    Text(
-        "Progres diagregasi otomatis dari presensi, tugas, kuis, dan hafalan. Nilai mentoring diisi manual di tiap mahasiswa.",
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 
     openStudent?.let { p ->
         MentorStudentSheet(
@@ -285,7 +285,7 @@ private fun MentorStudentSheet(
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("List Pementoring", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                        Icon(Lucide.X, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
                     }
                 }
                 Text(p.student.name, fontSize = 22.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)

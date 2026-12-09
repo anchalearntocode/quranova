@@ -62,17 +62,9 @@ fun AdminBobotScreen() {
     val total = attendance + assignment + quiz + memorization + mentor
     val changed = total != 100
 
-    PageHead("Bobot penilaian", "Konfigurasi v$savedVersion · berlaku 2026/2027 Ganjil")
-    Text(
-        if (changed) "Total bobot $total%. Sesuaikan sampai tepat 100% sebelum menyimpan."
-        else "Total bobot 100%. Perubahan membuat versi baru tanpa mengubah nilai yang sudah disahkan.",
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = if (changed) androidx.compose.material3.MaterialTheme.colorScheme.error else androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    PageHead("Bobot penilaian", "Konfigurasi v$savedVersion · total $total%")
 
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(12.dp))
     QCard {
         WeightStepper("Kehadiran", attendance) { attendance = it }
         DividerLine()
@@ -106,13 +98,6 @@ fun AdminBobotScreen() {
         DividerLine()
         Spacer(Modifier.height(6.dp))
         CountStepper("Kontribusi mentoring ke SIAKAD", siakad, 0, 100, suffix = "%") { siakad = it }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Syarat A: $minSurah dari 25 surah wajib lulus dan nilai mentoring di atas C (≥60). Kontribusi $siakad% dihitung dari nilai akhir yang disahkan Dosen.",
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 
     SectionHead("Dampak perubahan")
@@ -128,13 +113,6 @@ fun AdminBobotScreen() {
         if (savedVersion > 1) "Simpan sebagai v${savedVersion + 1}" else "Simpan sebagai v2",
         onClick = { confirm = true },
         enabled = !changed,
-    )
-    Spacer(Modifier.height(8.dp))
-    Text(
-        "Admin hanya dapat mengubah bobot. Pengesahan nilai tetap milik Dosen Pengampu.",
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
     if (confirm) {

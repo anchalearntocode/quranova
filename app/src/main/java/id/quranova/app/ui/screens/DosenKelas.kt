@@ -9,11 +9,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.UserCheck
+import id.quranova.app.ui.components.TintedIconBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -65,40 +72,34 @@ fun DosenKelasScreen(classShort: String) {
 
     val pending = Sample.whitelist.filter { !it.verified }
 
-    PageHead("Kelas & PJ", "$classShort · ${Sample.groups.size} kelompok · verifikasi NIM")
-    Text(
-        "Dosen menetapkan PJ tiap kelompok dan memverifikasi NIM yang mendaftar. Nilai tetap disahkan di menu Rekap nilai.",
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 8.dp),
-    )
+    val cs = MaterialTheme.colorScheme
+    PageHead("Kelas & PJ", "$classShort · ${Sample.groups.size} kelompok")
 
     if (pending.isNotEmpty()) {
-        Spacer(Modifier.height(12.dp))
-        QCard {
+        Spacer(Modifier.height(10.dp))
+        QCard(onClick = { tab = "Verifikasi NIM" }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TintedIconBox(Lucide.UserCheck)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "${pending.size} NIM menunggu verifikasi Dosen",
-                        fontSize = 14.sp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                        "${pending.size} NIM menunggu verifikasi",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = cs.onSurface,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        "Whitelist yang diimpor Admin belum diverifikasi.",
-                        fontSize = 11.sp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        "Ketuk untuk verifikasi whitelist",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(
-                    "Buka",
-                    fontSize = 12.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(vertical = 8.dp, horizontal = 4.dp)
-                        .clickable { tab = "Verifikasi NIM" },
+                Icon(
+                    imageVector = Lucide.ChevronRight,
+                    contentDescription = null,
+                    tint = cs.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }

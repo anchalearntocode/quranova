@@ -10,13 +10,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.Clock
+import com.composables.icons.lucide.Lucide
+import id.quranova.app.ui.components.CardHeader
+import id.quranova.app.ui.components.QHeroCard
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,41 +106,25 @@ fun PjBookingScreen(onOpenRiwayat: () -> Unit) {
     val booked = slots.firstOrNull { it.id == bookedSlotKey }
     val openCount = slots.count { it.status == "AVAILABLE" && it.id != bookedSlotKey }
 
-    PageHead("War Booking", "$groupLabel · PJ ${Live.profile?.name ?: Sample.pjAkhwat.name}")
     Spacer(Modifier.height(6.dp))
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(if (booked != null) ext.slotBooked.container else ext.slotUrgent.container)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = when {
-                booked != null -> "Slot ${booked.day}, ${booked.date} terkunci untuk $groupLabel. Pementor ${booked.mentor} kini pembimbing kelompok."
-                else -> "Belum ada slot terkunci. $openCount slot Pementor tersedia pekan ini."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = if (booked != null) ext.slotBooked.onContainer else ext.slotUrgent.onContainer,
-        )
-    }
-
-    Spacer(Modifier.height(8.dp))
-    SectionHead("Waktu kosong kelas", action = "Tambah", onAction = { addAvailOpen = true })
-    Text(
-        "Tandai jam yang benar-benar kosong. Slot Pementor di luar jendela ini disembunyikan.",
-        style = MaterialTheme.typography.labelSmall,
-        color = cs.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 8.dp),
+    QHeroCard(
+        eyebrow = "War Booking · $groupLabel",
+        title = if (booked != null) "${booked.day}, ${booked.date}" else "$openCount slot tersedia",
+        subtitle = if (booked != null) {
+            "${booked.time} · ${booked.mentor}"
+        } else {
+            "PJ ${Live.profile?.name ?: Sample.pjAkhwat.name}"
+        },
+        pill = if (booked != null) "Terkunci" else "Terbuka",
+        stats = listOf(
+            "Slot terbuka" to "$openCount",
+            "Waktu kosong" to "${availability.size}",
+        ),
     )
+
+    SectionHead("Waktu kosong kelas", action = "Tambah", onAction = { addAvailOpen = true })
     if (availability.isEmpty()) {
-        QCard {
-            Text(
-                "Belum ada waktu kosong ditandai. Seluruh slot Pementor yang sesuai gender ditampilkan.",
-                style = MaterialTheme.typography.bodySmall,
-                color = cs.onSurfaceVariant,
-            )
-        }
+        EmptyFrame("Belum ada waktu kosong ditandai")
     } else {
         QCard(padding = 0) {
             Column {
@@ -168,7 +159,7 @@ fun PjBookingScreen(onOpenRiwayat: () -> Unit) {
             }
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(14.dp))
 
     if (booked == null) {
         EmptyFrame("Belum ada booking aktif")
@@ -180,11 +171,10 @@ fun PjBookingScreen(onOpenRiwayat: () -> Unit) {
             border = BorderStroke(1.5.dp, cs.primary),
         ) {
             Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Booking aktif", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+                CardHeader(Lucide.CalendarCheck, "Booking aktif") {
                     StatusPill("Aktif", Tone.POSITIVE)
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text("${booked.day}, ${booked.date}", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
                 Spacer(Modifier.height(2.dp))
                 Text("${booked.time} · ${booked.mentor}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
@@ -192,8 +182,6 @@ fun PjBookingScreen(onOpenRiwayat: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     StatusPill("Sesi subuh · 04.30–06.00", Tone.DATA)
                 }
-                Spacer(Modifier.height(8.dp))
-                Text("Batas pembatalan 24 jam (H-1) sebelum sesi.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 DividerLine()
                 Spacer(Modifier.height(4.dp))
@@ -203,12 +191,6 @@ fun PjBookingScreen(onOpenRiwayat: () -> Unit) {
     }
 
     SectionHead("Slot Pementor", action = "Riwayat", onAction = onOpenRiwayat)
-    Text(
-        "Maksimal tiga slot per Pementor. Satu booking aktif per kelompok. Slot di luar waktu kosong kelas disembunyikan.",
-        style = MaterialTheme.typography.labelSmall,
-        color = cs.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 12.dp),
-    )
 
     if (slots.isEmpty()) {
         EmptyFrame("Belum ada slot Pementor yang cocok")
