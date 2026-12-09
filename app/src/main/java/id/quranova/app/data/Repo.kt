@@ -1,6 +1,8 @@
 package id.quranova.app.data
 
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.storage.storage
+import kotlin.time.Duration.Companion.hours
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -247,6 +249,10 @@ data class FinalGradeDto(
 
 object Repo {
     private fun db() = Cloud.client
+
+    /** URL bertanda tangan untuk video hafalan di bucket privat; hanya berhasil untuk Pementor. */
+    suspend fun hafalanVideoUrl(path: String): String =
+        db().storage.from("hafalan").createSignedUrl(path, 1.hours)
 
     suspend fun users(): List<UserDto> =
         db().from("users").select().decodeList<UserDto>()

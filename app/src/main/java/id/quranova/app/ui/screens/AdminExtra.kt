@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import id.quranova.app.data.Gender
+import id.quranova.app.data.Group
 import id.quranova.app.data.Live
 import id.quranova.app.data.Repo
 import id.quranova.app.data.RepoWrite
@@ -515,6 +516,13 @@ fun AdminKelasScreen() {
     var busy by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<id.quranova.app.data.ClassInfo?>(null) }
     var deleteBusy by remember { mutableStateOf(false) }
+    var groupQuery by remember { mutableStateOf("") }
+    var groupSort by remember { mutableStateOf("Kelas") }
+    var editGroupTarget by remember { mutableStateOf<Group?>(null) }
+    var editGroupBusy by remember { mutableStateOf(false) }
+    var editGroupError by remember { mutableStateOf<String?>(null) }
+    var deleteGroupTarget by remember { mutableStateOf<Group?>(null) }
+    var deleteGroupBusy by remember { mutableStateOf(false) }
     val dosenOptions = Sample.accounts.filter { it.role == Role.DOSEN }
 
     PageHead("Manajemen kelas", "${classes.size} kelas · ${Sample.classInfo.year}")
@@ -560,24 +568,45 @@ fun AdminKelasScreen() {
     }
 
     SectionHead("Kelompok bimbingan")
+    val groupFiltered = Sample.mentorGroups.filter { g ->
+        groupQuery.isBlank() ||
+            g.name.contains(groupQuery, ignoreCase = true) ||
+            g.mentor.contains(groupQuery, ignoreCase = true) ||
+            g.pj.contains(groupQuery, ignoreCase = true) ||
+            g.classCode.contains(groupQuery, ignoreCase = true)
+    }
+    val groupSorted = when (groupSort) {
+        "Nama" -> groupFiltered.sortedBy { it.name.lowercase() }
+        "Anggota" -> groupFiltered.sortedByDescending { it.members }
+        else -> groupFiltered.sortedWith(compareBy({ it.classCode.lowercase() }, { it.name.lowercase() }))
+    }
+    QSearchField(groupQuery, { groupQuery = it }, placeholder = "Cari kelompok, pementor, PJ, atau kelas")
+    Spacer(Modifier.height(8.dp))
+    FilterChips(listOf("Kelas", "Nama", "Anggota"), groupSort, { groupSort = it })
+    Spacer(Modifier.height(8.dp))
     QCard(padding = 0) {
         Column {
-            Sample.mentorGroups.forEachIndexed { index, group ->
+            groupSorted.forEachIndexed { index, group ->
                 if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(group.name, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.height(2.dp))
-                        Text("${group.members} mahasiswa · ${group.mentor}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(2.dp))
-                        Text("PJ ${group.pj}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    StatusPill(
-                        if (group.combined) "Gabungan" else "Reguler",
-                        if (group.combined) Tone.DATA else Tone.NEUTRAL,
+                GroupRow(
+                    group = group,
+                    onEdit = {
+                        editGroupError = null
+                        editGroupTarget = group
+                    },
+                    onDelete = { deleteGroupTarget = group },
+                )
+            }
+            if (groupSorted.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        if (Sample.mentorGroups.isEmpty()) {
+                            "Belum ada kelompok bimbingan."
+                        } else {
+                            "Tidak ada kelompok yang cocok."
+                        },
+                        fontSize = 13.sp,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -741,6 +770,194 @@ fun AdminKelasScreen() {
                 }
             },
         )
+    }
+
+    editGroupTarget?.let { group ->
+        EditGroupDialog(
+            group = group,
+            busy = editGroupBusy,
+            error = editGroupError,
+            onClose = { if (!editGroupBusy) editGroupTarget = null },
+            onSave = { name, target, combined ->
+                val profile = Live.profile
+                if (profile == null) {
+                    editGroupError = "Masuk sebagai Admin untuk mengubah kelompok"
+                } else {
+                    editGroupBusy = true
+                    editGroupError = null
+                    scope.launch {
+                        RepoWrite.adminUpdateGroup(
+                            groupId = group.id.toLongOrNull() ?: 0L,
+                            groupName = name,
+                            targetMeetings = target,
+                            combined = combined,
+                        ).onSuccess {
+                            Sync.refresh(profile)
+                            editGroupTarget = null
+                        }.onFailure {
+                            editGroupError = it.message ?: "Gagal menyimpan kelompok"
+                        }
+                        editGroupBusy = false
+                    }
+                }
+            },
+        )
+    }
+
+    deleteGroupTarget?.let { group ->
+        QConfirmDialog(
+            title = "Hapus kelompok ${group.name}",
+            body = "Menghapus kelompok ${group.name} (${group.classCode}) pada kelasnya. " +
+                "Data jadwal, materi, tugas, kuis, catatan hafalan, dan nilai kelompok ini ikut terhapus. " +
+                "Mahasiswa pada whitelist kelompok ini dilepas dan perlu ditugaskan ulang. Tindakan ini tidak bisa dibatalkan.",
+            confirm = "Hapus kelompok",
+            danger = true,
+            onDismiss = { if (!deleteGroupBusy) deleteGroupTarget = null },
+            onConfirm = {
+                val profile = Live.profile
+                if (profile == null) {
+                    Toast.makeText(context, "Masuk sebagai Admin untuk menghapus kelompok", Toast.LENGTH_LONG).show()
+                } else if (!deleteGroupBusy) {
+                    deleteGroupBusy = true
+                    scope.launch {
+                        RepoWrite.adminDeleteGroup(group.id.toLongOrNull() ?: 0L).onSuccess {
+                            Sync.refresh(profile)
+                            Toast.makeText(context, "Kelompok ${group.name} dihapus.", Toast.LENGTH_LONG).show()
+                            deleteGroupTarget = null
+                        }.onFailure {
+                            Toast.makeText(context, it.message ?: "Gagal menghapus kelompok", Toast.LENGTH_LONG).show()
+                            deleteGroupTarget = null
+                        }
+                        deleteGroupBusy = false
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun GroupRow(
+    group: Group,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(group.name, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "${group.members} mahasiswa · ${group.mentor}" + if (group.classCode.isNotBlank()) " · ${group.classCode}" else "",
+                fontSize = 11.sp,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text("PJ ${group.pj}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        StatusPill(
+            if (group.combined) "Gabungan" else "Reguler",
+            if (group.combined) Tone.DATA else Tone.NEUTRAL,
+        )
+        Box {
+            Box(
+                Modifier.size(48.dp).clickable { expanded = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = "Aksi untuk kelompok ${group.name}",
+                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("Edit", fontSize = 13.sp) },
+                    leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        expanded = false
+                        onEdit()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Hapus", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Rounded.Delete, contentDescription = null, tint = androidx.compose.material3.MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        expanded = false
+                        onDelete()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditGroupDialog(
+    group: Group,
+    busy: Boolean,
+    error: String?,
+    onClose: () -> Unit,
+    onSave: (name: String, target: Int, combined: Boolean) -> Unit,
+) {
+    var name by remember { mutableStateOf(group.name) }
+    var target by remember { mutableStateOf(group.target.toString()) }
+    var combined by remember { mutableStateOf(group.combined) }
+    val targetInt = target.trim().toIntOrNull()
+    val valid = name.isNotBlank() && targetInt != null && targetInt > 0
+
+    Dialog(onDismissRequest = { if (!busy) onClose() }) {
+        androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surface, shape = androidx.compose.material3.MaterialTheme.shapes.large) {
+            Column(
+                Modifier
+                    .heightIn(max = 560.dp)
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+            ) {
+                Text("Edit kelompok", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Gender kelompok (${group.gender.label}) tetap; perubahan gender dilakukan lewat whitelist.",
+                    fontSize = 12.sp,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                AccountField("Nama kelompok", name, { name = it }, "Contoh: Ikhwan A-3E", Geist)
+                Spacer(Modifier.height(10.dp))
+                AccountField("Target pertemuan", target, { target = it.filter { c -> c.isDigit() } }, "16", GeistMono)
+                Spacer(Modifier.height(12.dp))
+                Text("Status kelompok", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                FilterChips(
+                    options = listOf("Reguler", "Gabungan"),
+                    selected = if (combined) "Gabungan" else "Reguler",
+                    onSelect = { combined = it == "Gabungan" },
+                )
+                if (target.isNotBlank() && (targetInt == null || targetInt <= 0)) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Target pertemuan harus angka lebih dari 0.", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                }
+                if (error != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(error, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                }
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton(
+                    if (busy) "Menyimpan…" else "Simpan perubahan",
+                    onClick = {
+                        if (targetInt != null) onSave(name.trim(), targetInt, combined)
+                    },
+                    enabled = valid && !busy,
+                )
+            }
+        }
     }
 }
 

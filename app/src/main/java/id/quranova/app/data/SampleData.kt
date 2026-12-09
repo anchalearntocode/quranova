@@ -102,6 +102,8 @@ object Live {
     var myGender by mutableStateOf<Gender?>(null)
     var pendingSetoran by mutableStateOf<List<PendingSetoran>>(emptyList())
     var pendingSubmissions by mutableStateOf<List<PendingSubmission>>(emptyList())
+    /** Hafalan nyata per mahasiswa (kunci: student id), dipakai Pementor & Dosen. */
+    var memorizationsByStudent by mutableStateOf<Map<Long, List<Memorization>>>(emptyMap())
 
     val akhwatProgress: List<Progress> get() = progress.filter { it.student.gender == Gender.AKHWAT }
 
@@ -257,6 +259,7 @@ object Sample {
     val myGender get() = Live.myGender
     val pendingSetoran get() = Live.pendingSetoran
     val pendingSubmissions get() = Live.pendingSubmissions
+    val memorizationsByStudent get() = Live.memorizationsByStudent
     val mentorAkhwat get() = Live.mentorAkhwat
     val mentorIkhwan get() = Live.mentorIkhwan
     val dosen get() = Live.dosen
