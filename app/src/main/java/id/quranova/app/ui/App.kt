@@ -73,6 +73,7 @@ import id.quranova.app.ui.screens.AdminSurahScreen
 import id.quranova.app.ui.screens.AdminWhitelistScreen
 import id.quranova.app.ui.screens.DosenBankSoalScreen
 import id.quranova.app.ui.screens.DosenKelasScreen
+import id.quranova.app.ui.screens.DosenMonitoringScreen
 import id.quranova.app.ui.screens.DosenNilaiScreen
 import id.quranova.app.ui.screens.DosenOverviewScreen
 import id.quranova.app.ui.screens.MahasiswaBelajarScreen
@@ -82,7 +83,9 @@ import id.quranova.app.ui.screens.MahasiswaNilaiScreen
 import id.quranova.app.ui.screens.MentorBimbinganScreen
 import id.quranova.app.ui.screens.MentorForumScreen
 import id.quranova.app.ui.screens.MentorHafalanScreen
+import id.quranova.app.ui.screens.MentorMonitoringScreen
 import id.quranova.app.ui.screens.MentorPresensiScreen
+import id.quranova.app.ui.screens.MentorRekapScreen
 import id.quranova.app.ui.screens.MentorProfileDialog
 import id.quranova.app.ui.screens.MentorSlotScreen
 import id.quranova.app.ui.screens.PjBookingScreen
@@ -91,6 +94,8 @@ import id.quranova.app.ui.theme.Q
 import id.quranova.app.ui.theme.QTheme
 
 data class ScreenDef(val key: String, val label: String, val title: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private const val ALL_CLASSES = "Semua kelas"
 
 private val mahasiswaScreens = listOf(
     ScreenDef("beranda", "Beranda", "Beranda", Lucide.House),
@@ -101,19 +106,22 @@ private val mahasiswaScreens = listOf(
 
 private val pjScreens = listOf(
     ScreenDef("booking", "Booking", "War Booking", Icons.Rounded.DateRange),
-    ScreenDef("riwayat", "Riwayat", "Riwayat booking", Icons.AutoMirrored.Rounded.List),
 )
 
 private val mentorScreens = listOf(
     ScreenDef("bimbingan", "Bimbingan", "List Pementoring", Icons.AutoMirrored.Rounded.List),
     ScreenDef("presensi", "Presensi", "Presensi", Icons.Rounded.CheckCircle),
+    ScreenDef("rekap", "Rekap", "Rekap absen", Icons.Rounded.DateRange),
     ScreenDef("hafalan", "Hafalan", "Setoran hafalan", Icons.Rounded.Star),
     ScreenDef("forum", "Forum", "Forum & tugas", Icons.Rounded.Home),
-    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Icons.Rounded.Settings),
 )
+
+// Tab monitoring Pementor hanya terbuka setelah PJ memilih Pementor (kelompok aktif ada).
+private val mentorMonitorTab = ScreenDef("monitoring", "Monitor", "Monitoring kelompok", Icons.Rounded.Settings)
 
 private val dosenScreens = listOf(
     ScreenDef("ringkasan", "Ringkasan", "Ringkasan kelas", Icons.Rounded.Home),
+    ScreenDef("monitoring", "Monitoring", "Monitoring kelompok", Icons.Rounded.DateRange),
     ScreenDef("kelas", "Kelas & PJ", "Kelas & PJ", Icons.Rounded.Person),
     ScreenDef("nilai", "Nilai", "Rekap nilai", Icons.Rounded.CheckCircle),
 )
@@ -132,17 +140,14 @@ private val adminExtra = listOf(
 
 private val pementorExtra = listOf(
     ScreenDef("jadwal", "Atur jadwal", "Atur jadwal", Icons.Rounded.DateRange),
+    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Icons.Rounded.Settings),
 )
 
-private val pjExtra = listOf(
-    ScreenDef("m-belajar", "Belajar", "Materi & tugas", Icons.AutoMirrored.Rounded.List),
-    ScreenDef("m-hafalan", "Hafalan", "Hafalan wajib", Icons.Rounded.Star),
-    ScreenDef("m-nilai", "Nilai", "Nilai saya", Icons.Rounded.CheckCircle),
-)
-
+// PJ adalah mahasiswa yang ditunjuk dosen: seluruh fitur mahasiswa tetap ada,
+// lalu ditambah tab War Booking dan Riwayat.
 private fun screensFor(role: Role): List<ScreenDef> = when (role) {
     Role.MAHASISWA -> mahasiswaScreens
-    Role.PJ -> pjScreens
+    Role.PJ -> mahasiswaScreens + pjScreens
     Role.PEMENTOR -> mentorScreens
     Role.DOSEN -> dosenScreens
     Role.ADMIN -> adminScreens
@@ -163,18 +168,30 @@ fun QuranovaApp(
     }
     var belajarTab by rememberSaveable { mutableStateOf("Tugas") }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
-    var classShort by rememberSaveable { mutableStateOf(Sample.classInfo.short) }
+    var classShort by rememberSaveable {
+        mutableStateOf(Sample.classes.firstOrNull()?.short ?: Sample.classInfo.short)
+    }
     var groupName by rememberSaveable { mutableStateOf(Sample.mentorGroups.firstOrNull()?.name ?: "") }
     var classPicker by rememberSaveable { mutableStateOf(false) }
     var groupPicker by rememberSaveable { mutableStateOf(false) }
     var profileOpen by rememberSaveable { mutableStateOf(false) }
 
     val screens = screensFor(role)
-    val current = screens.firstOrNull { it.key == screenKey }
+    // Pementor baru melihat tab Monitor setelah PJ memilihnya (kelompok aktif terisi).
+    val mentorHasGroup = Sample.mentorGroups.isNotEmpty()
+    val navScreens = when {
+        role == Role.PEMENTOR && mentorHasGroup -> mentorScreens + mentorMonitorTab
+        else -> screens
+    }
+    val current = navScreens.firstOrNull { it.key == screenKey }
     val user = Sample.userFor(role)
     val activeClass = Sample.classes.firstOrNull { it.short == classShort }
         ?: Sample.classes.firstOrNull()
         ?: Sample.classInfo
+    val dosenClasses = Sample.classes
+    val showAllClasses = classShort == ALL_CLASSES
+    val classOptions = listOf(ALL_CLASSES) + dosenClasses.map { it.short }
+    val dosenClassLabel = if (showAllClasses) ALL_CLASSES else activeClass.short
     val activeGroup = Sample.mentorGroups.firstOrNull { it.name == groupName }
         ?: Sample.mentorGroups.firstOrNull()
         ?: id.quranova.app.data.Group(
@@ -212,9 +229,14 @@ fun QuranovaApp(
             val grp = Sample.myGroupName
             if (grp.isNotBlank() && !base.contains(grp, ignoreCase = true)) "$base · $grp" else base
         }
-        Role.PJ -> "${Sample.myGroupName.ifBlank { "Kelompok" }} · PJ Kelas"
+        Role.PJ -> {
+            val base = formatClassLabel(Sample.classInfo.name, Sample.classInfo.code, Sample.classInfo.short, Sample.myGroupName)
+            val grp = Sample.myGroupName
+            val withGroup = if (grp.isNotBlank() && !base.contains(grp, ignoreCase = true)) "$base · $grp" else base
+            "$withGroup · PJ"
+        }
         Role.PEMENTOR -> activeGroup.name
-        Role.DOSEN -> formatClassLabel(activeClass.name, activeClass.code, activeClass.short, "")
+        Role.DOSEN -> if (showAllClasses) "$ALL_CLASSES · ${dosenClasses.size} kelas diampu" else formatClassLabel(activeClass.name, activeClass.code, activeClass.short, "")
         Role.ADMIN -> "Panel Admin · ${Sample.classInfo.year}"
     }
     val headerName = greetingName(user.name)
@@ -222,7 +244,7 @@ fun QuranovaApp(
         Role.MAHASISWA -> "${Sample.classInfo.name} · ${Sample.classInfo.short} · ${Sample.classInfo.year}"
         Role.PJ -> "PJ Kelas · ${Sample.classInfo.short} · ${Sample.classInfo.year}"
         Role.PEMENTOR -> "Pementor · ${activeGroup.name} · ${Sample.classInfo.year}"
-        Role.DOSEN -> "Dosen Pengampu · ${activeClass.short} · ${Sample.classInfo.year}"
+        Role.DOSEN -> "Dosen Pengampu · ${if (showAllClasses) ALL_CLASSES else activeClass.short} · ${Sample.classInfo.year}"
         Role.ADMIN -> "Admin · KWU Mentoring · ${Sample.classInfo.year}"
     }
     val subtitleClick: (() -> Unit)? = when (role) {
@@ -231,7 +253,6 @@ fun QuranovaApp(
         else -> null
     }
     val extraItems = when (role) {
-        Role.PJ -> pjExtra
         Role.ADMIN -> adminExtra
         Role.PEMENTOR -> pementorExtra
         else -> emptyList()
@@ -292,14 +313,21 @@ fun QuranovaApp(
                             )
                         }
                         Role.PJ -> when (screenKey) {
+                            "belajar" -> MahasiswaBelajarScreen(initialTab = belajarTab)
+                            "hafalan" -> MahasiswaHafalanScreen()
+                            "nilai" -> MahasiswaNilaiScreen()
                             "riwayat" -> PjRiwayatScreen()
-                            "m-belajar" -> MahasiswaBelajarScreen(initialTab = belajarTab)
-                            "m-hafalan" -> MahasiswaHafalanScreen()
-                            "m-nilai" -> MahasiswaNilaiScreen()
-                            else -> PjBookingScreen(onOpenRiwayat = { screenKey = "riwayat" })
+                            "booking" -> PjBookingScreen(onOpenRiwayat = { screenKey = "riwayat" })
+                            else -> MahasiswaBerandaScreen(
+                                onOpenBelajar = { tab -> belajarTab = tab; screenKey = "belajar" },
+                                onOpenHafalan = { screenKey = "hafalan" },
+                                onOpenNilai = { screenKey = "nilai" },
+                            )
                         }
                         Role.PEMENTOR -> when (screenKey) {
                             "presensi" -> MentorPresensiScreen(activeGroup.name)
+                            "rekap" -> MentorRekapScreen(activeGroup.name)
+                            "monitoring" -> MentorMonitoringScreen(activeGroup.name)
                             "hafalan" -> MentorHafalanScreen(activeGroup.name)
                             "forum" -> MentorForumScreen(activeGroup.name)
                             "soal" -> DosenBankSoalScreen(
@@ -315,10 +343,11 @@ fun QuranovaApp(
                             )
                         }
                         Role.DOSEN -> when (screenKey) {
-                            "kelas" -> DosenKelasScreen(activeClass.short)
-                            "nilai" -> DosenNilaiScreen(activeClass.short)
+                            "monitoring" -> DosenMonitoringScreen(dosenClassLabel)
+                            "kelas" -> DosenKelasScreen(dosenClassLabel)
+                            "nilai" -> DosenNilaiScreen(dosenClassLabel)
                             else -> DosenOverviewScreen(
-                                classShort = activeClass.short,
+                                classShort = dosenClassLabel,
                                 onOpenNilai = { screenKey = "nilai" },
                                 onOpenKelas = { screenKey = "kelas" },
                             )
@@ -343,7 +372,7 @@ fun QuranovaApp(
                 }
                 }
                 QBottomBar(
-                    items = screens.map { NavItem(it.key, it.label, it.icon) },
+                    items = navScreens.map { NavItem(it.key, it.label, it.icon) },
                     selectedKey = current?.key ?: "",
                     onSelect = { screenKey = it.key },
                 )
@@ -355,7 +384,7 @@ fun QuranovaApp(
                 userName = user.name.ifBlank { Live.profile?.name ?: "Pengguna" },
                 userMeta = "${user.role.label} · ${user.meta.ifBlank { Live.profile?.email ?: "" }}",
                 contextLine = contextLine,
-                navItems = screens.map { NavItem(it.key, it.label, it.icon) },
+                navItems = navScreens.map { NavItem(it.key, it.label, it.icon) },
                 selectedKey = current?.key ?: "",
                 onSelect = { screenKey = it.key },
                 onSignOut = {
@@ -367,8 +396,7 @@ fun QuranovaApp(
                     }
                 },
                 extraTitle = when (role) {
-                    Role.PJ -> "Menu mahasiswa"
-                    Role.PEMENTOR -> "Jadwal bimbingan"
+                    Role.PEMENTOR -> "Jadwal & bank soal"
                     else -> "Master data"
                 },
                 extraItems = extraItems.map { NavItem(it.key, it.label, it.icon) },
@@ -379,12 +407,9 @@ fun QuranovaApp(
             if (classPicker) {
                 PickerDialog(
                     title = "Pilih kelas",
-                    options = Sample.classes.map { "${it.short} · ${it.department}" },
-                    selected = "${activeClass.short} · ${activeClass.department}",
-                    onSelect = { label ->
-                        Sample.classes.firstOrNull { label.startsWith(it.short) }?.let { classShort = it.short }
-                        classPicker = false
-                    },
+                    options = classOptions,
+                    selected = classShort,
+                    onSelect = { label -> classShort = label; classPicker = false },
                     onDismiss = { classPicker = false },
                 )
             }

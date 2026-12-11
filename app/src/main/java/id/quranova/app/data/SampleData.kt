@@ -104,11 +104,14 @@ object Live {
     var pendingSubmissions by mutableStateOf<List<PendingSubmission>>(emptyList())
     /** Hafalan nyata per mahasiswa (kunci: student id), dipakai Pementor & Dosen. */
     var memorizationsByStudent by mutableStateOf<Map<Long, List<Memorization>>>(emptyMap())
-
+    /** Ringkasan aktivitas per kelompok untuk tab Monitoring Dosen/Pementor. */
+    var groupMonitors by mutableStateOf<List<GroupMonitor>>(emptyList())
     val akhwatProgress: List<Progress> get() = progress.filter { it.student.gender == Gender.AKHWAT }
 
     /** Profil akun yang sedang login di Supabase. */
     var profile by mutableStateOf<Profile?>(null)
+    /** Peran baru yang ditetapkan Dosen saat aplikasi berjalan; pengguna diminta masuk ulang. */
+    var roleChange by mutableStateOf<Role?>(null)
     var synced by mutableStateOf(false)
     var syncing by mutableStateOf(false)
     var lastError by mutableStateOf<String?>(null)
@@ -217,7 +220,9 @@ object Live {
         myGender = null
         pendingSetoran = emptyList()
         pendingSubmissions = emptyList()
+        groupMonitors = emptyList()
         profile = null
+        roleChange = null
         synced = false
         syncing = false
         lastError = null
@@ -260,6 +265,7 @@ object Sample {
     val pendingSetoran get() = Live.pendingSetoran
     val pendingSubmissions get() = Live.pendingSubmissions
     val memorizationsByStudent get() = Live.memorizationsByStudent
+    val groupMonitors get() = Live.groupMonitors
     val mentorAkhwat get() = Live.mentorAkhwat
     val mentorIkhwan get() = Live.mentorIkhwan
     val dosen get() = Live.dosen

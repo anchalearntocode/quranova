@@ -63,9 +63,20 @@ fun DosenKelasScreen(classShort: String) {
     var verifyAllBusy by remember { mutableStateOf(false) }
     var verifyAllDone by remember { mutableStateOf(0) }
 
-    val pending = Sample.whitelist.filter { !it.verified }
+    val allClasses = classShort == "Semua kelas"
+    val scopedGroups = if (allClasses) Sample.groups
+        else Sample.groups.filter { it.classCode.equals(classShort, ignoreCase = true) }
+    val scopedWhitelist = if (allClasses) Sample.whitelist
+        else Sample.whitelist.filter { it.classCode.equals(classShort, ignoreCase = true) }
+    val scopedStudents = if (allClasses) Sample.students
+        else Sample.students.filter { it.classCode.equals(classShort, ignoreCase = true) }
+    val pending = scopedWhitelist.filter { !it.verified }
 
-    PageHead("Kelas & PJ", "$classShort · ${Sample.groups.size} kelompok · verifikasi NIM")
+    PageHead(
+        "Kelas & PJ",
+        if (allClasses) "Semua kelas · ${scopedGroups.size} kelompok · verifikasi NIM"
+        else "$classShort · ${scopedGroups.size} kelompok · verifikasi NIM",
+    )
     Text(
         "Dosen menetapkan PJ tiap kelompok dan memverifikasi NIM yang mendaftar. Nilai tetap disahkan di menu Rekap nilai.",
         fontSize = 13.sp,
@@ -109,9 +120,9 @@ fun DosenKelasScreen(classShort: String) {
     Spacer(Modifier.height(6.dp))
 
     if (tab == "Kelompok") {
-        Sample.groups.forEach { group ->
+        scopedGroups.forEach { group ->
             val pj = pjByGroup[group.id] ?: group.pj
-            val members = Sample.students.filter { it.gender == group.gender }
+            val members = scopedStudents.filter { it.group == group.name }
             QCard(modifier = Modifier.padding(bottom = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -119,7 +130,7 @@ fun DosenKelasScreen(classShort: String) {
                         Spacer(Modifier.height(2.dp))
                         Text("${members.size} mahasiswa · ${group.mentor}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    StatusPill(classShort, Tone.NEUTRAL)
+                    StatusPill(group.classCode.ifBlank { classShort }, Tone.NEUTRAL)
                 }
                 Spacer(Modifier.height(12.dp))
                 DividerLine()
@@ -173,13 +184,13 @@ fun DosenKelasScreen(classShort: String) {
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        val doneCount = Sample.whitelist.count { it.verified }
-        val verifiedCount = Sample.whitelist.count { it.verified }
+        val doneCount = scopedWhitelist.count { it.verified }
+        val verifiedCount = scopedWhitelist.count { it.verified }
         QCard(padding = 0) {
             Row(Modifier.fillMaxWidth()) {
-                MiniStat("Terdaftar", "${Sample.whitelist.count { it.registered }}", Modifier.weight(1f))
+                MiniStat("Terdaftar", "${scopedWhitelist.count { it.registered }}", Modifier.weight(1f))
                 Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
-                MiniStat("Menunggu", "${Sample.whitelist.size - verifiedCount}", Modifier.weight(1f))
+                MiniStat("Menunggu", "${scopedWhitelist.size - verifiedCount}", Modifier.weight(1f))
                 Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
                 MiniStat("Diverifikasi", "$doneCount", Modifier.weight(1f))
             }
@@ -379,7 +390,7 @@ fun DosenKelasScreen(classShort: String) {
 
     pjPickerGroup?.let { group ->
         val groupId = group.id.toLongOrNull()
-        val options = Sample.students.filter { it.gender == group.gender && it.registered }
+        val options = Sample.students.filter { it.group == group.name && it.registered }
         AlertDialog(
             onDismissRequest = { if (!busy) pjPickerGroup = null },
             containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,

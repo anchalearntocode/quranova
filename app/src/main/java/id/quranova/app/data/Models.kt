@@ -258,6 +258,36 @@ data class Availability(
     val time: String get() = "${start.replace(':', '.')}–${end.replace(':', '.')}"
 }
 
+/** Ringkasan aktivitas satu kelompok untuk monitoring Dosen/Pementor. */
+data class GroupMonitor(
+    val groupId: Long,
+    val groupName: String,
+    val classShort: String,
+    val gender: Gender,
+    val mentor: String,
+    val pj: String,
+    val target: Int,
+    val students: Int,
+    val sessionsHeld: Int,
+    val lastSessionDate: String?,
+    val lastSessionTopic: String?,
+    val attendanceFilled: Int,
+    val hadir: Int,
+    val izin: Int,
+    val sakit: Int,
+    val alpa: Int,
+    val setoranSubmitted: Int,
+    val setoranWaiting: Int,
+    val setoranPassed: Int,
+) {
+    val hasMentor: Boolean get() = mentor.isNotBlank() && mentor != "-"
+    val hasPj: Boolean get() = pj.isNotBlank() && pj != "-"
+    val started: Boolean get() = sessionsHeld > 0
+    val attendanceExpected: Int get() = sessionsHeld * students
+    val attendancePct: Double
+        get() = if (attendanceExpected == 0) 0.0 else attendanceFilled * 100.0 / attendanceExpected
+}
+
 data class PendingSetoran(
     val id: Long,
     val studentName: String,

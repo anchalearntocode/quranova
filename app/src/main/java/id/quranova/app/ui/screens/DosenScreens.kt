@@ -86,7 +86,15 @@ fun DosenOverviewScreen(
     onOpenKelas: () -> Unit,
 ) {
     val w = Sample.weights ?: Weights()
-    val list = Sample.progress
+    val allClasses = classShort == "Semua kelas"
+    fun classOfGroup(name: String): String =
+        Sample.groups.firstOrNull { it.name == name }?.classCode.orEmpty()
+    fun classOf(p: Progress): String = p.student.classCode.ifBlank { classOfGroup(p.student.group) }
+    val groups = if (allClasses) Sample.groups else Sample.groups.filter { it.classCode.equals(classShort, ignoreCase = true) }
+    val groupNames = groups.map { it.name }.toSet()
+    val list = if (allClasses) Sample.progress else Sample.progress.filter {
+        classOf(it).equals(classShort, ignoreCase = true) || (classOf(it).isBlank() && it.student.group in groupNames)
+    }
     val scores = list.map { it.recommended(w) }
     val avg = if (scores.isEmpty()) 0.0 else scores.average()
     val avgHadir = if (list.isEmpty()) 0.0 else list.map { it.attendancePct }.average()
@@ -98,7 +106,11 @@ fun DosenOverviewScreen(
         .map { l -> l to list.count { it.letter(w) == l } }
         .filter { it.second > 0 }
 
-    PageHead("Ringkasan kelas", "$classShort · ${list.size} mahasiswa · ${Sample.classes.size} kelas diampu")
+    PageHead(
+        "Ringkasan kelas",
+        if (allClasses) "Semua kelas · ${list.size} mahasiswa · ${Sample.classes.size} kelas diampu"
+        else "$classShort · ${list.size} mahasiswa · ${Sample.classes.size} kelas diampu",
+    )
     val hafalanNote = if (belumSyarat == list.size) {
         "belum ada yang memenuhi syarat hafalan nilai A (20 surah)"
     } else {
@@ -151,7 +163,7 @@ fun DosenOverviewScreen(
     }
 
     SectionHead("Kelompok", action = "Kelas & PJ", onAction = onOpenKelas)
-    Sample.groups.forEach { group ->
+    groups.forEach { group ->
         val members = list.filter { it.student.group == group.name }
         val groupAvg = if (members.isEmpty()) 0.0 else members.map { it.recommended(w) }.average()
         QCard(modifier = Modifier.padding(bottom = 10.dp)) {
@@ -173,13 +185,13 @@ fun DosenOverviewScreen(
     QCard(padding = 0) {
         val pendingHafalan = Sample.pendingSetoran.size
         val pendingTugas = Sample.pendingSubmissions.size
-        if (Sample.groups.isEmpty() && pendingHafalan == 0 && pendingTugas == 0) {
+        if (groups.isEmpty() && pendingHafalan == 0 && pendingTugas == 0) {
             Box(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("Belum ada aktivitas kelompok tercatat.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
             Column {
-                Sample.groups.forEachIndexed { index, group ->
+                groups.forEachIndexed { index, group ->
                     if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
                     val hasMentor = group.mentor.isNotBlank() && group.mentor != "-"
                     MentorActivity(
@@ -191,7 +203,7 @@ fun DosenOverviewScreen(
                     )
                 }
                 if (pendingHafalan > 0) {
-                    if (Sample.groups.isNotEmpty()) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                    if (groups.isNotEmpty()) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
                     MentorActivity(
                         name = "Setoran hafalan",
                         activity = "$pendingHafalan setoran video menunggu verifikasi Pementor",
@@ -201,7 +213,7 @@ fun DosenOverviewScreen(
                     )
                 }
                 if (pendingTugas > 0) {
-                    if (Sample.groups.isNotEmpty() || pendingHafalan > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                    if (groups.isNotEmpty() || pendingHafalan > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
                     MentorActivity(
                         name = "Tugas rangkuman",
                         activity = "$pendingTugas kiriman tugas menunggu penilaian",
@@ -255,8 +267,7 @@ fun DosenNilaiScreen(classShort: String) {
         Sample.progress
     } else {
         Sample.progress.filter { p ->
-            val cls = classOf(p)
-            cls.isBlank() || cls.equals(selectedClass, ignoreCase = true)
+            classOf(p).equals(selectedClass, ignoreCase = true)
         }
     }
 

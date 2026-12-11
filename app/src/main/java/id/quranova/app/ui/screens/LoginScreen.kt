@@ -497,6 +497,9 @@ private fun AuthFormScreen(
 
     val autoEmail = if (nim.isNotBlank()) "${nim.trim()}@student.quranova.app" else ""
     val effectiveEmail = if (isRegister && !manualEmail) autoEmail else email.trim()
+    // Mahasiswa cukup mengetik NIM saat masuk; email login dibuat otomatis.
+    val isNimInput = !isRegister && !effectiveEmail.contains('@') && effectiveEmail.all { it.isDigit() }
+    val loginEmail = if (isNimInput) "${effectiveEmail.trim()}@student.quranova.app" else effectiveEmail
 
     fun submit() {
         error = null
@@ -523,8 +526,8 @@ private fun AuthFormScreen(
                 return
             }
         } else {
-            if (!cleanEmail.contains('@') || !cleanEmail.substringAfter('@').contains('.')) {
-                error = "Format email tidak valid. Contoh: nama@pnup.ac.id"
+            if (!isNimInput && (!cleanEmail.contains('@') || !cleanEmail.substringAfter('@').contains('.'))) {
+                error = "Masukkan NIM atau email yang valid. Contoh: 48124101 atau nama@pnup.ac.id"
                 return
             }
         }
@@ -533,7 +536,7 @@ private fun AuthFormScreen(
             val result = if (isRegister) {
                 AuthRepository.signUpStudent(nim, name, cleanEmail, password)
             } else {
-                AuthRepository.signIn(cleanEmail, password)
+                AuthRepository.signIn(loginEmail, password)
             }
             busy = false
             result.onSuccess(onSignedIn).onFailure {
@@ -658,7 +661,7 @@ private fun AuthFormScreen(
                             text = if (registerMode) {
                                 "Masukkan NIM yang telah di-whitelist Dosen"
                             } else {
-                                "Masukkan email dan kata sandi akun Anda"
+                                "Masukkan NIM/email dan kata sandi akun Anda"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = cs.onSurfaceVariant,
@@ -724,12 +727,12 @@ private fun AuthFormScreen(
                             Spacer(Modifier.height(4.dp))
                         } else {
                             AuthField(
-                                label = "Email",
+                                label = if (registerMode) "Email" else "NIM atau email",
                                 value = email,
                                 onChange = { email = it.trim() },
-                                placeholder = "nama@pnup.ac.id",
-                                keyboard = KeyboardType.Email,
-                                leadingIcon = Icons.Rounded.Email,
+                                placeholder = if (registerMode) "nama@pnup.ac.id" else "48124101 atau nama@pnup.ac.id",
+                                keyboard = if (registerMode) KeyboardType.Email else KeyboardType.Text,
+                                leadingIcon = if (registerMode) Icons.Rounded.Email else Icons.Rounded.Person,
                             )
                             if (registerMode) {
                                 Spacer(Modifier.height(4.dp))
