@@ -394,16 +394,18 @@ fun MentorPresensiScreen(groupName: String) {
     val list = Sample.progress.filter { it.student.group == groupName }.ifEmpty { Sample.progress }
     val activeGroupId = Sample.mentorGroups.firstOrNull { it.name == groupName }?.id?.toLongOrNull() ?: Live.myGroupId
     val sessions = Sample.attendanceSessions
-    var meeting by remember(sessions) { mutableStateOf(sessions.lastOrNull()?.meeting ?: 1) }
+    var pickedMeeting by remember { mutableStateOf<Int?>(null) }
+    val meeting = pickedMeeting?.takeIf { m -> sessions.any { it.meeting == m } }
+        ?: sessions.lastOrNull()?.meeting
+        ?: 1
     val marks = remember { mutableStateMapOf<String, AttendanceKind>() }
-    var savedMeeting by remember { mutableStateOf<Int?>(null) }
     var newSession by remember { mutableStateOf(false) }
     var creatingSession by remember { mutableStateOf(false) }
     val notes = remember { mutableStateMapOf<String, String>() }
     var noteFor by remember { mutableStateOf<Pair<String, AttendanceKind>?>(null) }
+    var saving by remember { mutableStateOf(false) }
 
     val session = sessions.firstOrNull { it.meeting == meeting }
-        ?: sessions.firstOrNull()
         ?: AttendanceSession(meeting, "-", "Belum ada sesi", AttendanceKind.HADIR)
     val savedAttendance = Sample.savedAttendance
 
@@ -424,6 +426,25 @@ fun MentorPresensiScreen(groupName: String) {
         return savedAttendance["$sid:$studentId"]?.second
     }
 
+    // Setiap perubahan status/catatan langsung disimpan ke server.
+    fun persist(studentId: String, kind: AttendanceKind, note: String?) {
+        val sid = session.id ?: run {
+            Toast.makeText(context, "Buat sesi pertemuan terlebih dahulu", Toast.LENGTH_LONG).show()
+            return
+        }
+        val id = studentId.toLongOrNull() ?: return
+        scope.launch {
+            saving = true
+            val res = RepoWrite.saveAttendance(sid, id, kind.name, note)
+            saving = false
+            if (res.isFailure) {
+                Toast.makeText(context, res.exceptionOrNull()?.message ?: "Gagal menyimpan presensi", Toast.LENGTH_LONG).show()
+            } else {
+                Live.savedAttendance = Live.savedAttendance + ("$sid:$studentId" to (kind to note))
+            }
+        }
+    }
+
     val hadir = list.count { markFor(it.student.id) == AttendanceKind.HADIR }
 
     PageHead("Presensi", "$groupName · ${session.date} · Pertemuan ${session.meeting}")
@@ -439,12 +460,23 @@ fun MentorPresensiScreen(groupName: String) {
         FilterChips(
             options = sessions.map { "Pertemuan ${it.meeting}" },
             selected = "Pertemuan ${session.meeting}",
-            onSelect = { label -> meeting = label.filter { it.isDigit() }.toInt() },
+            onSelect = { label -> pickedMeeting = label.filter { it.isDigit() }.toInt() },
         )
         Spacer(Modifier.height(8.dp))
     }
     SecondaryButton(if (creatingSession) "Membuat sesi…" else "Buat sesi pertemuan baru", onClick = { if (!creatingSession) newSession = true })
     Spacer(Modifier.height(12.dp))
+
+    if (session.id == null) {
+        QCard {
+            Text(
+                "Belum ada sesi pertemuan untuk kelompok ini. Buat sesi dulu, lalu tandai presensi.",
+                fontSize = 12.sp,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+    }
 
     QCard(padding = 0) {
         Column {
@@ -476,7 +508,7 @@ fun MentorPresensiScreen(groupName: String) {
                                 .border(1.dp, if (selected) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
                                 .clickable {
                                     marks["$meeting:${p.student.id}"] = kind
-                                    savedMeeting = null
+                                    persist(p.student.id, kind, noteForStudent(p.student.id))
                                     if (kind == AttendanceKind.IZIN || kind == AttendanceKind.SAKIT) {
                                         noteFor = p.student.id to kind
                                     }
@@ -496,51 +528,49 @@ fun MentorPresensiScreen(groupName: String) {
     }
     Spacer(Modifier.height(12.dp))
     Text(
-        "H hadir · I izin · S sakit · A alpa. Presensi tersambung ke laporan perkembangan dan dashboard Dosen.",
+        "H hadir · I izin · S sakit · A alpa. Setiap perubahan langsung tersimpan ke server.",
         fontSize = 11.sp,
         lineHeight = 16.sp,
         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Spacer(Modifier.height(14.dp))
     PrimaryButton(
-        if (savedMeeting == session.meeting) "Presensi pertemuan ${session.meeting} tersimpan" else "Simpan presensi pertemuan ${session.meeting}",
-        enabled = session.id != null && list.isNotEmpty(),
+        if (saving) "Menyimpan…" else "Simpan semua pertemuan ${session.meeting}",
+        enabled = session.id != null && list.isNotEmpty() && !saving,
         onClick = {
-            val profile = Live.profile
             val sid = session.id
-            if (profile == null || sid == null) {
+            if (sid == null) {
                 Toast.makeText(context, "Buat sesi pertemuan terlebih dahulu", Toast.LENGTH_LONG).show()
             } else {
                 scope.launch {
+                    saving = true
                     var failed: String? = null
                     list.forEach { p ->
                         val studentId = p.student.id.toLongOrNull() ?: return@forEach
-                        val res = RepoWrite.saveAttendance(
-                            sessionId = sid,
-                            studentId = studentId,
-                            status = markFor(p.student.id).name,
-                            notes = noteForStudent(p.student.id),
-                        )
-                        if (res.isFailure) failed = res.exceptionOrNull()?.message
+                        val kind = markFor(p.student.id)
+                        val note = noteForStudent(p.student.id)
+                        val res = RepoWrite.saveAttendance(sid, studentId, kind.name, note)
+                        if (res.isFailure) {
+                            failed = res.exceptionOrNull()?.message
+                        } else {
+                            Live.savedAttendance = Live.savedAttendance + ("$sid:$studentId" to (kind to note))
+                        }
                     }
-                    if (failed == null) {
-                        savedMeeting = session.meeting
-                        Toast.makeText(context, "Presensi pertemuan ${session.meeting} tersimpan", Toast.LENGTH_SHORT).show()
-                        Sync.refresh(profile)
-                    } else {
-                        Toast.makeText(context, failed, Toast.LENGTH_LONG).show()
-                    }
+                    saving = false
+                    Toast.makeText(
+                        context,
+                        failed ?: "Presensi pertemuan ${session.meeting} tersimpan",
+                        if (failed == null) Toast.LENGTH_SHORT else Toast.LENGTH_LONG,
+                    ).show()
                 }
             }
         },
     )
     Spacer(Modifier.height(8.dp))
-    if (savedMeeting == session.meeting) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusPill("Tersimpan", Tone.POSITIVE)
-            Spacer(Modifier.width(8.dp))
-            Text("$hadir hadir, ${list.size - hadir} tidak hadir", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StatusPill(if (saving) "Menyimpan" else "Tersimpan otomatis", Tone.POSITIVE)
+        Spacer(Modifier.width(8.dp))
+        Text("$hadir hadir, ${list.size - hadir} tidak hadir", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     if (newSession) {
@@ -563,7 +593,7 @@ fun MentorPresensiScreen(groupName: String) {
                             isoDate = isoDate,
                             topic = topic,
                         ).onSuccess {
-                            meeting = nextMeetingNumber
+                            pickedMeeting = nextMeetingNumber
                             newSession = false
                             Toast.makeText(context, "Sesi pertemuan $nextMeetingNumber dibuat", Toast.LENGTH_SHORT).show()
                             Sync.refresh(profile)
@@ -586,8 +616,243 @@ fun MentorPresensiScreen(groupName: String) {
             onSave = { note ->
                 if (note.isBlank()) notes.remove("$meeting:$studentId") else notes["$meeting:$studentId"] = note
                 noteFor = null
+                persist(studentId, markFor(studentId), note.ifBlank { null })
             },
         )
+    }
+}
+
+@Composable
+fun MentorRekapScreen(groupName: String) {
+    val list = Sample.progress.filter { it.student.group == groupName }.ifEmpty { Sample.progress }
+    val sessions = Sample.attendanceSessions.sortedBy { it.meeting }
+    val saved = Sample.savedAttendance
+    var query by remember { mutableStateOf("") }
+    var detail by remember { mutableStateOf<Progress?>(null) }
+
+    fun kindAt(studentId: String, session: AttendanceSession): AttendanceKind {
+        val sid = session.id ?: return AttendanceKind.BELUM
+        return saved["$sid:$studentId"]?.first ?: AttendanceKind.BELUM
+    }
+
+    fun toneOf(kind: AttendanceKind): Tone = when (kind) {
+        AttendanceKind.HADIR -> Tone.POSITIVE
+        AttendanceKind.IZIN -> Tone.DATA
+        AttendanceKind.SAKIT -> Tone.WARNING
+        AttendanceKind.ALPA -> Tone.NEGATIVE
+        AttendanceKind.BELUM -> Tone.NEUTRAL
+    }
+
+    val held = sessions.count { s -> list.any { kindAt(it.student.id, s) != AttendanceKind.BELUM } }
+    val avgPct = if (list.isEmpty()) 0.0 else list.map { it.attendancePct }.average()
+    val totalAlpa = sessions.sumOf { s -> list.count { kindAt(it.student.id, s) == AttendanceKind.ALPA } }
+    val totalIzin = sessions.sumOf { s -> list.count { kindAt(it.student.id, s) == AttendanceKind.IZIN } }
+    val totalSakit = sessions.sumOf { s -> list.count { kindAt(it.student.id, s) == AttendanceKind.SAKIT } }
+
+    val rows = list
+        .filter {
+            query.isBlank() ||
+                it.student.name.contains(query.trim(), ignoreCase = true) ||
+                it.student.nim.contains(query.trim())
+        }
+        .sortedByDescending { it.attendancePct }
+
+    PageHead("Rekap absen", "$groupName · $held pertemuan tercatat · ${list.size} mahasiswa")
+    Text(
+        "Rekap tersusun otomatis dari presensi yang tersimpan. Ketuk mahasiswa untuk melihat rincian tiap pertemuan.",
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = 8.dp),
+    )
+
+    Spacer(Modifier.height(14.dp))
+    QCard(padding = 0) {
+        Row(Modifier.fillMaxWidth()) {
+            MiniStat("Rata-rata", "${fmtScore(avgPct)}%", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
+            MiniStat("Alpa", "$totalAlpa", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(52.dp).background(androidx.compose.material3.MaterialTheme.colorScheme.outlineVariant))
+            MiniStat("Izin/Sakit", "${totalIzin + totalSakit}", Modifier.weight(1f))
+        }
+    }
+
+    SectionHead("Per pertemuan")
+    if (sessions.isEmpty()) {
+        QCard {
+            Text(
+                "Belum ada sesi pertemuan. Catat presensi dulu di tab Presensi.",
+                fontSize = 13.sp,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    } else {
+        QCard(padding = 0) {
+            Column {
+                sessions.forEachIndexed { index, s ->
+                    if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                    val h = list.count { kindAt(it.student.id, s) == AttendanceKind.HADIR }
+                    val i = list.count { kindAt(it.student.id, s) == AttendanceKind.IZIN }
+                    val sk = list.count { kindAt(it.student.id, s) == AttendanceKind.SAKIT }
+                    val a = list.count { kindAt(it.student.id, s) == AttendanceKind.ALPA }
+                    val filled = h + i + sk + a
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Pertemuan ${s.meeting}", fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "${s.date} · ${s.topic.ifBlank { "Tanpa topik" }}",
+                                fontSize = 11.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (filled == 0) "Belum diisi" else "H $h · I $i · S $sk · A $a",
+                            fontFamily = GeistMono,
+                            fontSize = 11.sp,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    SectionHead("Per mahasiswa")
+    QSearchField(query, { query = it }, placeholder = "Cari nama atau NIM")
+    Spacer(Modifier.height(8.dp))
+    QCard(padding = 0) {
+        Column {
+            rows.forEachIndexed { index, p ->
+                if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { detail = p }
+                        .padding(horizontal = 16.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.student.name, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            "${p.student.nim} · ${p.hadir}/${p.meetingsHeld} hadir",
+                            fontFamily = GeistMono,
+                            fontSize = 10.sp,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (sessions.isNotEmpty()) {
+                            Spacer(Modifier.height(6.dp))
+                            AttendanceStrip(
+                                p.attendance,
+                                total = sessions.size.coerceAtLeast(1),
+                                showLegend = false,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("${fmtScore(p.attendancePct)}%", fontFamily = GeistMono, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.height(2.dp))
+                        val alpa = p.attendance.count { it == AttendanceKind.ALPA }
+                        if (alpa > 0) StatusPill("$alpa alpa", Tone.NEGATIVE) else Text("baik", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (rows.isEmpty()) {
+                Box(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text("Tidak ada mahasiswa yang cocok dengan pencarian.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(10.dp))
+    Text(
+        "H hadir · I izin · S sakit · A alpa · abu-abu belum diisi. Persentase dihitung dari pertemuan yang sudah berlangsung.",
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    detail?.let { p ->
+        val studentSessions = sessions.map { s -> s to kindAt(p.student.id, s) }
+        Dialog(
+            onDismissRequest = { detail = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Rekap absen", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { detail = null }, modifier = Modifier.size(48.dp)) {
+                            Icon(Lucide.X, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                        }
+                    }
+                    Text(p.student.name, fontSize = 22.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.height(2.dp))
+                    Text("${p.student.nim} · ${p.student.group}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(14.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text("${fmtScore(p.attendancePct)}%", fontFamily = GeistMono, fontSize = 40.sp, lineHeight = 44.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                        Text("  kehadiran", fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                        Spacer(Modifier.weight(1f))
+                        StatusPill("${p.hadir}/${p.meetingsHeld} hadir", Tone.NEUTRAL)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    QCard { AttendanceStrip(p.attendance, total = sessions.size.coerceAtLeast(1)) }
+                    SectionHead("Rincian pertemuan")
+                    if (studentSessions.isEmpty()) {
+                        QCard {
+                            Text("Belum ada sesi pertemuan pada kelompok ini.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        QCard(padding = 0) {
+                            Column {
+                                studentSessions.forEachIndexed { index, (s, kind) ->
+                                    if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                                    val note = s.id?.let { saved["$it:${p.student.id}"]?.second }
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Pertemuan ${s.meeting} · ${s.date}", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                s.topic.ifBlank { "Tanpa topik" },
+                                                fontSize = 11.sp,
+                                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            if (!note.isNullOrBlank()) {
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(note, fontSize = 10.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                        Spacer(Modifier.width(8.dp))
+                                        StatusPill(kind.label, toneOf(kind))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
     }
 }
 

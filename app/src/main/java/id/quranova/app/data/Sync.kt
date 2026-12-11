@@ -71,6 +71,16 @@ object Sync {
         val wl = Repo.whitelist()
         val byId = users.associateBy { it.id }
 
+        // Dosen dapat menunjuk mahasiswa sebagai PJ saat aplikasi masih terbuka.
+        // Peran di server berubah; sesi lama tidak memuat tab PJ sehingga pengguna
+        // diminta masuk ulang agar hak akses baru dimuat.
+        val freshRole = byId[profile.id]?.role
+        if (freshRole != null && freshRole != profile.role.name) {
+            Live.roleChange = Role.entries.firstOrNull { it.name == freshRole } ?: Role.PJ
+        } else {
+            Live.roleChange = null
+        }
+
         Live.accounts = users.filter { it.isActive }.map { u ->
             User(
                 id = u.id.toString(),
@@ -198,7 +208,9 @@ object Sync {
             },
         )
 
-        Live.whitelist = wl.map { w ->
+        Live.whitelist = wl
+            .filter { profile.role != Role.DOSEN || it.classId in scopedClasses.map { c -> c.id } }
+            .map { w ->
             WhitelistEntry(
                 nim = w.nim,
                 name = w.name,
@@ -394,6 +406,38 @@ object Sync {
         Live.savedAttendance = records.associate { r ->
             "${r.sessionId}:${r.studentId}" to (kindOf(r.status) to r.notes)
         }
+
+        // Ringkasan monitoring: apakah tiap kelompok sudah mulai mentoring,
+        // presensi terisi, dan setoran hafalan berjalan.
+        Live.groupMonitors = scopedGroups.map { g ->
+            val groupSessions = sessions.filter { it.groupId == g.id }
+            val groupSessionIds = groupSessions.map { it.id }.toSet()
+            val groupRecords = records.filter { it.sessionId in groupSessionIds }
+            val groupMems = mems.filter { it.groupId == g.id }
+            val members = wl.count { it.groupId == g.id && it.isRegistered }
+            val latest = groupSessions.maxByOrNull { it.meeting }
+            GroupMonitor(
+                groupId = g.id,
+                groupName = g.name,
+                classShort = classes.firstOrNull { it.id == g.classId }?.let { shortClass(it.code) } ?: "",
+                gender = if (g.gender == "IKHWAN") Gender.IKHWAN else Gender.AKHWAT,
+                mentor = g.mentorId?.let { byId[it]?.fullName } ?: "-",
+                pj = g.pjId?.let { byId[it]?.fullName } ?: "-",
+                target = g.target,
+                students = members,
+                sessionsHeld = groupSessions.size,
+                lastSessionDate = latest?.date,
+                lastSessionTopic = latest?.topic,
+                attendanceFilled = groupRecords.size,
+                hadir = groupRecords.count { it.status == "HADIR" },
+                izin = groupRecords.count { it.status == "IZIN" },
+                sakit = groupRecords.count { it.status == "SAKIT" },
+                alpa = groupRecords.count { it.status == "ALPA" },
+                setoranSubmitted = groupMems.count { it.status != "BELUM_SETOR" },
+                setoranWaiting = groupMems.count { it.status == "MENUNGGU_REVIEW" },
+                setoranPassed = groupMems.count { it.isPassed },
+            )
+        }
         val maxMeeting = sessions.maxOfOrNull { it.meeting } ?: 0
         Live.classInfo = Live.classInfo.copy(meetingNow = maxMeeting)
         Live.attendanceSessions = if (targetStudentId != null) {
@@ -409,7 +453,16 @@ object Sync {
                 )
             }
         } else {
-            emptyList()
+            // Pementor/Dosen/Admin melihat semua sesi kelompok yang mereka kelola.
+            sessions.sortedBy { it.meeting }.map { s ->
+                AttendanceSession(
+                    meeting = s.meeting,
+                    date = fmtDate(s.date),
+                    topic = s.topic,
+                    status = AttendanceKind.BELUM,
+                    id = s.id,
+                )
+            }
         }
 
         val slots = Repo.slots()

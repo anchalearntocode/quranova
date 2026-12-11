@@ -11,6 +11,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,6 +113,31 @@ class MainActivity : ComponentActivity() {
                                 startRole = signedIn.role.name,
                                 onSignedOut = { profile = null },
                             )
+                            val newRole = Live.roleChange
+                            if (newRole != null) {
+                                QTheme {
+                                    AlertDialog(
+                                        onDismissRequest = {},
+                                        title = { Text("Kamu sekarang ${newRole.label}") },
+                                        text = {
+                                            Text(
+                                                "Dosen menetapkan kamu sebagai ${newRole.label}. " +
+                                                    "Masuk ulang agar tab dan fitur barunya muncul.",
+                                            )
+                                        },
+                                        confirmButton = {
+                                            TextButton(onClick = {
+                                                Live.roleChange = null
+                                                resumeScope.launch {
+                                                    AuthRepository.signOut()
+                                                    Live.reset()
+                                                    profile = null
+                                                }
+                                            }) { Text("Masuk ulang") }
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                     RootStage.AUTH -> LoginScreen(
