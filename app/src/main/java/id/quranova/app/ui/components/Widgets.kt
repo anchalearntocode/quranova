@@ -1,6 +1,11 @@
 package id.quranova.app.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -25,11 +30,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
+import com.composables.icons.lucide.Award
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
+import androidx.compose.ui.graphics.Path
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -69,6 +75,7 @@ import id.quranova.app.ui.theme.HeroOnDarkPrimary
 import id.quranova.app.ui.theme.HeroOnDarkSecondary
 import id.quranova.app.ui.theme.HeroTrackBg
 import id.quranova.app.ui.theme.LocalExtendedColors
+import id.quranova.app.ui.theme.NavyPrimary
 import id.quranova.app.ui.theme.QBrush
 import java.util.Locale
 
@@ -172,7 +179,7 @@ fun GradeAMilestoneBanner(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Rounded.Star,
+            imageVector = Lucide.Award,
             contentDescription = null,
             tint = pair.onContainer,
             modifier = Modifier.size(18.dp),
@@ -418,7 +425,7 @@ fun QRow(
         if (showChevron) {
             Spacer(Modifier.width(4.dp))
             Icon(
-                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                Lucide.ChevronRight,
                 contentDescription = null,
                 tint = cs.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -435,28 +442,174 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    Button(
-        onClick = onClick,
-        enabled = enabled,
+    val shape = RoundedCornerShape(14.dp)
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = cs.primary,
-            contentColor = cs.onPrimary,
-            disabledContainerColor = cs.surfaceVariant,
-            disabledContentColor = cs.onSurfaceVariant,
-        ),
-        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp, 0.dp, 0.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp),
+            .height(48.dp)
+            .clip(shape)
+            .then(
+                if (enabled) Modifier.background(QBrush.hero)
+                else Modifier.background(cs.surfaceVariant),
+            )
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+            color = if (enabled) HeroOnDarkPrimary else cs.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** Kartu hero Navy-Slate seragam dengan Login, Splash, dan QTopBar untuk ringkasan tiap role. */
+@Composable
+fun QHeroCard(
+    eyebrow: String,
+    title: String,
+    subtitle: String? = null,
+    pill: String? = null,
+    stats: List<Pair<String, String>> = emptyList(),
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val shape = MaterialTheme.shapes.large
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(QBrush.hero)
+            .border(1.dp, cs.outlineVariant.copy(alpha = 0.55f), shape),
+    ) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            val thin = 1.2.dp.toPx()
+            val hair = 0.85.dp.toPx()
+            val wave1 = Path().apply {
+                moveTo(w * 0.45f, -h * 0.10f)
+                cubicTo(w * 0.62f, h * 0.48f, w * 0.82f, h * 0.16f, w * 1.06f, h * 0.70f)
+            }
+            drawPath(wave1, HeroOnDarkPrimary.copy(alpha = 0.10f), style = Stroke(thin, cap = StrokeCap.Round))
+            val wave2 = Path().apply {
+                moveTo(w * 0.58f, -h * 0.12f)
+                cubicTo(w * 0.72f, h * 0.55f, w * 0.88f, h * 0.34f, w * 1.08f, h * 0.92f)
+            }
+            drawPath(wave2, HeroOnDarkPrimary.copy(alpha = 0.06f), style = Stroke(hair, cap = StrokeCap.Round))
+        }
+        Column(Modifier.padding(18.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = eyebrow,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = HeroOnDarkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (pill != null) {
+                    Spacer(Modifier.width(8.dp))
+                    HeroChip(pill)
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                color = HeroOnDarkPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HeroOnDarkSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (stats.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HeroChipBg.copy(alpha = 0.14f))
+                        .border(1.dp, HeroOnDarkPrimary.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                        .padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    stats.forEachIndexed { index, (label, value) ->
+                        if (index > 0) {
+                            Box(
+                                Modifier
+                                    .width(1.dp)
+                                    .height(26.dp)
+                                    .background(HeroOnDarkPrimary.copy(alpha = 0.16f)),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = value,
+                                fontFamily = GeistMono,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HeroOnDarkPrimary,
+                                maxLines = 1,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = HeroOnDarkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(HeroOnDarkPrimary)
+                        .clickable(onClick = onAction)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = actionLabel,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = NavyPrimary,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Lucide.ChevronRight,
+                        contentDescription = null,
+                        tint = NavyPrimary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -713,7 +866,7 @@ fun EmptyStateCard(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Info,
+                imageVector = Lucide.Info,
                 contentDescription = null,
                 tint = cs.outline,
                 modifier = Modifier.size(44.dp),
@@ -895,7 +1048,7 @@ fun QSearchField(
         placeholder = { Text(placeholder, color = cs.onSurfaceVariant) },
         leadingIcon = {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                imageVector = Lucide.Search,
                 contentDescription = null,
                 tint = cs.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
@@ -971,6 +1124,100 @@ fun ProgressRing(
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Skeleton Loading (shimmer) — dipakai saat sinkronisasi pertama belum selesai.
+// -----------------------------------------------------------------------------
+
+@Composable
+fun SkeletonBlock(
+    modifier: Modifier = Modifier,
+    cornerRadius: Int = 8,
+) {
+    val cs = MaterialTheme.colorScheme
+    val transition = rememberInfiniteTransition(label = "skeleton")
+    val shift by transition.animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "skeleton-shift",
+    )
+    Box(
+        modifier
+            .clip(RoundedCornerShape(cornerRadius.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    colors = listOf(
+                        cs.surfaceVariant,
+                        cs.outlineVariant.copy(alpha = 0.55f),
+                        cs.surfaceVariant,
+                    ),
+                    start = Offset(x = 900f * shift, y = 0f),
+                    end = Offset(x = 900f * shift + 500f, y = 500f),
+                ),
+            ),
+    )
+}
+
+/** Placeholder beranda: hero nilai, kartu kehadiran, kartu hafalan. */
+@Composable
+fun BerandaSkeleton() {
+    Column(Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(6.dp))
+        QCard(padding = 16) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { SkeletonBlock(Modifier.weight(1f).height(64.dp), 12) }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                repeat(3) { SkeletonBlock(Modifier.weight(1f).height(64.dp), 12) }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        QCard {
+            SkeletonBlock(Modifier.fillMaxWidth(0.4f).height(14.dp), 6)
+            Spacer(Modifier.height(12.dp))
+            SkeletonBlock(Modifier.fillMaxWidth(0.55f).height(34.dp), 8)
+            Spacer(Modifier.height(14.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(8.dp), 999)
+        }
+        Spacer(Modifier.height(24.dp))
+        QCard {
+            SkeletonBlock(Modifier.fillMaxWidth(0.3f).height(14.dp), 6)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(30.dp), 8)
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.7f).height(12.dp), 6)
+                }
+                SkeletonBlock(Modifier.size(64.dp), 32)
+            }
+            Spacer(Modifier.height(14.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(36.dp), 12)
+        }
+        Spacer(Modifier.height(24.dp))
+        QCard {
+            SkeletonBlock(Modifier.fillMaxWidth(0.35f).height(14.dp), 6)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(30.dp), 8)
+                    Spacer(Modifier.height(8.dp))
+                    SkeletonBlock(Modifier.fillMaxWidth(0.6f).height(12.dp), 6)
+                }
+                SkeletonBlock(Modifier.size(62.dp), 31)
+            }
+            Spacer(Modifier.height(16.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(8.dp), 999)
+            Spacer(Modifier.height(14.dp))
+            SkeletonBlock(Modifier.fillMaxWidth().height(52.dp), 12)
         }
     }
 }

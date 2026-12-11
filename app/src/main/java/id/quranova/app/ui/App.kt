@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,21 +30,22 @@ import id.quranova.app.data.AuthRepository
 import id.quranova.app.data.Live
 import id.quranova.app.data.Sync
 import kotlinx.coroutines.launch
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DateRange
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
 import com.composables.icons.lucide.Award
 import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.BookText
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.GraduationCap
+import com.composables.icons.lucide.History
 import com.composables.icons.lucide.House
+import com.composables.icons.lucide.LayoutGrid
+import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessageSquareText
+import com.composables.icons.lucide.SlidersHorizontal
+import com.composables.icons.lucide.UserCheck
+import com.composables.icons.lucide.Users
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -105,46 +107,50 @@ private val mahasiswaScreens = listOf(
 )
 
 private val pjScreens = listOf(
-    ScreenDef("booking", "Booking", "War Booking", Icons.Rounded.DateRange),
+    ScreenDef("booking", "Booking", "War Booking", Lucide.CalendarCheck),
 )
 
 private val mentorScreens = listOf(
-    ScreenDef("bimbingan", "Bimbingan", "List Pementoring", Icons.AutoMirrored.Rounded.List),
-    ScreenDef("presensi", "Presensi", "Presensi", Icons.Rounded.CheckCircle),
-    ScreenDef("rekap", "Rekap", "Rekap absen", Icons.Rounded.DateRange),
-    ScreenDef("hafalan", "Hafalan", "Setoran hafalan", Icons.Rounded.Star),
-    ScreenDef("forum", "Forum", "Forum & tugas", Icons.Rounded.Home),
+    ScreenDef("bimbingan", "Bimbingan", "List Pementoring", Lucide.Users),
+    ScreenDef("presensi", "Presensi", "Presensi", Lucide.CalendarCheck),
+    ScreenDef("hafalan", "Hafalan", "Setoran hafalan", Lucide.BookOpen),
+    ScreenDef("forum", "Forum", "Forum & tugas", Lucide.MessageSquareText),
+    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Lucide.ListChecks),
 )
 
 // Tab monitoring Pementor hanya terbuka setelah PJ memilih Pementor (kelompok aktif ada).
-private val mentorMonitorTab = ScreenDef("monitoring", "Monitor", "Monitoring kelompok", Icons.Rounded.Settings)
+private val mentorMonitorTab = ScreenDef("monitoring", "Monitor", "Monitoring kelompok", Lucide.LayoutGrid)
 
 private val dosenScreens = listOf(
-    ScreenDef("ringkasan", "Ringkasan", "Ringkasan kelas", Icons.Rounded.Home),
-    ScreenDef("monitoring", "Monitoring", "Monitoring kelompok", Icons.Rounded.DateRange),
-    ScreenDef("kelas", "Kelas & PJ", "Kelas & PJ", Icons.Rounded.Person),
-    ScreenDef("nilai", "Nilai", "Rekap nilai", Icons.Rounded.CheckCircle),
+    ScreenDef("ringkasan", "Ringkasan", "Ringkasan kelas", Lucide.House),
+    ScreenDef("monitoring", "Monitoring", "Monitoring kelompok", Lucide.LayoutGrid),
+    ScreenDef("kelas", "Kelas & PJ", "Kelas & PJ", Lucide.Users),
+    ScreenDef("nilai", "Nilai", "Rekap nilai", Lucide.Award),
 )
 
 private val adminScreens = listOf(
-    ScreenDef("ringkasan", "Ringkasan", "Ringkasan sistem", Icons.Rounded.Home),
-    ScreenDef("whitelist", "Whitelist", "Whitelist NIM", Icons.Rounded.Person),
-    ScreenDef("akun", "Akun", "Manajemen akun", Icons.Rounded.AccountCircle),
-    ScreenDef("kelas", "Kelas", "Manajemen kelas", Icons.Rounded.DateRange),
-    ScreenDef("bobot", "Bobot", "Bobot penilaian", Icons.Rounded.Settings),
+    ScreenDef("ringkasan", "Ringkasan", "Ringkasan sistem", Lucide.LayoutGrid),
+    ScreenDef("whitelist", "Whitelist", "Whitelist NIM", Lucide.UserCheck),
+    ScreenDef("akun", "Akun", "Manajemen akun", Lucide.Users),
+    ScreenDef("kelas", "Kelas", "Manajemen kelas", Lucide.GraduationCap),
+    ScreenDef("bobot", "Bobot", "Bobot penilaian", Lucide.SlidersHorizontal),
 )
 
 private val adminExtra = listOf(
-    ScreenDef("surah", "Surah wajib", "Surah wajib", Icons.Rounded.Star),
+    ScreenDef("surah", "Surah wajib", "Surah wajib", Lucide.BookOpen),
 )
 
 private val pementorExtra = listOf(
-    ScreenDef("jadwal", "Atur jadwal", "Atur jadwal", Icons.Rounded.DateRange),
-    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Icons.Rounded.Settings),
+    ScreenDef("jadwal", "Atur jadwal", "Atur jadwal", Lucide.CalendarClock),
+    ScreenDef("rekap", "Rekap", "Rekap absen", Lucide.CalendarCheck),
 )
 
 // PJ adalah mahasiswa yang ditunjuk dosen: seluruh fitur mahasiswa tetap ada,
 // lalu ditambah tab War Booking dan Riwayat.
+private val pjExtra = listOf(
+    ScreenDef("riwayat", "Riwayat booking", "Riwayat booking", Lucide.History),
+)
+
 private fun screensFor(role: Role): List<ScreenDef> = when (role) {
     Role.MAHASISWA -> mahasiswaScreens
     Role.PJ -> mahasiswaScreens + pjScreens
@@ -266,6 +272,7 @@ fun QuranovaApp(
         val fade = remember(role, screenKey) { Animatable(0f) }
         LaunchedEffect(role, screenKey) { fade.animateTo(1f, tween(durationMillis = 220)) }
         Surface(Modifier.fillMaxSize(), color = cs.background) {
+            Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 QTopBar(
                     subtitle = subtitle,
@@ -322,6 +329,7 @@ fun QuranovaApp(
                                 onOpenBelajar = { tab -> belajarTab = tab; screenKey = "belajar" },
                                 onOpenHafalan = { screenKey = "hafalan" },
                                 onOpenNilai = { screenKey = "nilai" },
+                                onOpenBooking = { screenKey = "booking" },
                             )
                         }
                         Role.PEMENTOR -> when (screenKey) {
@@ -367,15 +375,20 @@ fun QuranovaApp(
                             )
                         }
                     }
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(104.dp))
+                    Spacer(Modifier.navigationBarsPadding())
                 }
                 }
                 }
-                QBottomBar(
-                    items = navScreens.map { NavItem(it.key, it.label, it.icon) },
-                    selectedKey = current?.key ?: "",
-                    onSelect = { screenKey = it.key },
-                )
+            }
+
+            val navSelectedKey = if (role == Role.PJ && screenKey == "riwayat") "booking" else current?.key ?: ""
+            QBottomBar(
+                items = navScreens.map { NavItem(it.key, it.label, it.icon) },
+                selectedKey = navSelectedKey,
+                onSelect = { screenKey = it.key },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
             }
 
             QMenuSheet(
@@ -469,7 +482,7 @@ private fun PickerDialog(
                             modifier = Modifier.weight(1f),
                         )
                         if (option == selected) {
-                            Icon(Icons.Rounded.Check, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Check, contentDescription = null, tint = cs.primary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
