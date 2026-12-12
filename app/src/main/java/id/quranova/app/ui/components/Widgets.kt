@@ -61,6 +61,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,7 +96,7 @@ fun QCard(
 ) {
     val shape = MaterialTheme.shapes.large
     val colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface)
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
     if (onClick != null) {
         OutlinedCard(
             onClick = onClick,
@@ -352,6 +357,10 @@ fun ProgressTrack(
                 .height(8.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(cs.surfaceVariant)
+                .semantics {
+                    progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f)
+                    contentDescription = right ?: left ?: "Progres"
+                }
                 .then(
                     if (markerRatio != null) {
                         Modifier.drawBehind {
@@ -1087,7 +1096,15 @@ fun ProgressRing(
     )
     val trackColor = cs.surfaceVariant
     val arcColor = accentColor ?: if (clamped >= 1f) cs.tertiary else ext.progressFill.container
-    Box(modifier.size(size.dp), contentAlignment = Alignment.Center) {
+    Box(
+        modifier
+            .size(size.dp)
+            .semantics(mergeDescendants = true) {
+                progressBarRangeInfo = ProgressBarRangeInfo(clamped, 0f..1f)
+                contentDescription = label
+            },
+        contentAlignment = Alignment.Center,
+    ) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = this.size.minDimension * 0.11f
             val diameter = this.size.minDimension - stroke

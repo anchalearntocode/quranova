@@ -18,15 +18,22 @@ val NavyInk = Color(0xFF081A2E)
 val SlateSecondary = Color(0xFF1F4E6B)
 val SecondaryContainerLight = Color(0xFFDCE8EF)
 
-val EmeraldTertiary = Color(0xFF0E8F5D)
+val EmeraldTertiary = Color(0xFF0A7348)
 val TertiaryContainerLight = Color(0xFFDCFCE7)
 val OnTertiaryContainerLight = Color(0xFF14532D)
 
 val CoolOffWhite = Color(0xFFF2F5F7)
 val SurfaceVariantLight = Color(0xFFE7EEF2)
-val OutlineLight = Color(0xFF9FB8C9)
-val OutlineVariantLight = Color(0xFFD7E2E9)
 val SlateMuted = Color(0xFF4A6579)
+
+// Border/outline yang lolos WCAG 1.4.11 (>= 3:1) di atas surface putih.
+val OutlineLight = Color(0xFF5D788D)
+val OutlineVariantLight = Color(0xFF6E8CA3)
+
+// Aksen dingin terang; tetap dipakai sebagai primary dark mode, onSurfaceVariant
+// dark mode, dan stop gradien agar kontras teks di latar navy tetap tinggi.
+val OutlineSoft = Color(0xFF9FB8C9)
+
 val ErrorRed = Color(0xFFDC2626)
 val ErrorContainerLight = Color(0xFFFEE2E2)
 val OnErrorContainerLight = Color(0xFF991B1B)
@@ -35,8 +42,8 @@ val OnErrorContainerLight = Color(0xFF991B1B)
 val DarkSurfaceVariant = Color(0xFF163858)
 val DarkSecondary = Color(0xFF6BA3C7)
 val DarkEmeraldTertiary = Color(0xFF34D399)
-val DarkOutline = Color(0xFF426D8A)
-val DarkOutlineVariant = Color(0xFF244966)
+val DarkOutline = Color(0xFF5C8AAB)
+val DarkOutlineVariant = Color(0xFF4E7A99)
 val DarkError = Color(0xFFF87171)
 val DarkOnError = Color(0xFF450A0A)
 
@@ -150,7 +157,7 @@ object Q {
     val ink = NavyPrimary
 
     val data = SlateSecondary
-    val soft = OutlineLight
+    val soft = OutlineSoft
 
     val positive = LightExtendedColors.statusVerified.onContainer
     val negative = ErrorRed
@@ -178,7 +185,7 @@ object Q {
 object QBrush {
     val hero = Brush.linearGradient(listOf(NavyPrimary, SlateSecondary))
     val button = Brush.verticalGradient(listOf(NavyPrimary, NavyInk))
-    val bar = Brush.horizontalGradient(listOf(OutlineLight, SlateSecondary, NavyPrimary))
-    val heroBar = Brush.horizontalGradient(listOf(PrimaryContainerLight, OutlineLight))
+    val bar = Brush.horizontalGradient(listOf(OutlineSoft, SlateSecondary, NavyPrimary))
+    val heroBar = Brush.horizontalGradient(listOf(PrimaryContainerLight, OutlineSoft))
     val cover = Brush.linearGradient(listOf(NavyPrimary, SlateSecondary))
 }

@@ -52,10 +52,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -228,7 +230,7 @@ fun QTopBar(
                 Spacer(Modifier.width(6.dp))
                 IconButton(
                     onClick = onMenu,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         Lucide.Settings,
@@ -505,7 +507,7 @@ fun QMenuSheet(
                                 color = HeroOnDarkPrimary,
                                 modifier = Modifier.weight(1f),
                             )
-                            IconButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
+                            IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                                 Icon(
                                     Lucide.X,
                                     contentDescription = "Tutup menu",
@@ -786,9 +788,10 @@ fun SectionHead(title: String, action: String? = null, onAction: (() -> Unit)? =
                 style = MaterialTheme.typography.labelLarge,
                 color = cs.primary,
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(MaterialTheme.shapes.small)
-                    .clickable { onAction() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                    .clickable(role = Role.Button) { onAction() }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
             )
         }
     }

@@ -48,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -536,7 +539,13 @@ private fun AttendanceCountCell(
 @Composable
 private fun HafalanMilestoneBar(passed: Int, targetA: Int) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth()) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                contentDescription = "Progres hafalan $passed dari 25 surah, target nilai A $targetA surah"
+            },
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -568,14 +577,14 @@ private fun HafalanMilestoneBar(passed: Int, targetA: Int) {
             Text(
                 text = "0",
                 fontFamily = GeistMono,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = cs.onSurfaceVariant,
                 modifier = Modifier.weight(0.74f),
             )
             Text(
                 text = "A · $targetA",
                 fontFamily = GeistMono,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = cs.primary,
                 textAlign = TextAlign.Center,
@@ -583,7 +592,7 @@ private fun HafalanMilestoneBar(passed: Int, targetA: Int) {
             Text(
                 text = "25",
                 fontFamily = GeistMono,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = cs.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(0.26f),
@@ -625,7 +634,7 @@ private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
             rows.forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowItems.forEach { item ->
                         val (bg, fg) = menuToneColors(item.tone)
@@ -633,7 +642,7 @@ private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable(onClick = item.onClick)
+                                .clickable(role = Role.Button, onClick = item.onClick)
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -646,7 +655,7 @@ private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
                             ) {
                                 Icon(
                                     imageVector = item.icon,
-                                    contentDescription = item.label,
+                                    contentDescription = null,
                                     tint = fg,
                                     modifier = Modifier.size(22.dp),
                                 )

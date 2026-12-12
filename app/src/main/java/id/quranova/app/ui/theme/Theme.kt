@@ -40,7 +40,7 @@ val LightColorScheme = lightColorScheme(
 )
 
 val DarkColorScheme = darkColorScheme(
-    primary = OutlineLight,
+    primary = OutlineSoft,
     onPrimary = NavyInk,
     primaryContainer = SlateSecondary,
     onPrimaryContainer = CoolOffWhite,
@@ -57,7 +57,7 @@ val DarkColorScheme = darkColorScheme(
     surface = NavyPrimary,
     onSurface = CoolOffWhite,
     surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = OutlineLight,
+    onSurfaceVariant = OutlineSoft,
     outline = DarkOutline,
     outlineVariant = DarkOutlineVariant,
     error = DarkError,

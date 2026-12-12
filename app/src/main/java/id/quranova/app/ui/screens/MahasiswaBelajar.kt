@@ -29,7 +29,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import com.composables.icons.lucide.BookOpen
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Upload
 import com.composables.icons.lucide.Video
 import com.composables.icons.lucide.X
@@ -101,6 +103,7 @@ import id.quranova.app.ui.theme.GeistMono
 import id.quranova.app.ui.theme.LocalExtendedColors
 import id.quranova.app.ui.theme.Q
 import id.quranova.app.ui.theme.QuranTextStyles
+import id.quranova.app.ui.theme.SemanticColorPair
 import kotlinx.coroutines.launch
 
 @Composable
@@ -523,42 +526,112 @@ fun MahasiswaHafalanScreen() {
     }
 }
 
+/** Bottom sheet standar untuk seluruh sheet Mahasiswa (hafalan, materi, tugas). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QBottomSheet(
+    onClose: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = cs.surface,
+        scrimColor = Color.Black.copy(alpha = 0.45f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = cs.outlineVariant) },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            content()
+        }
+    }
+}
+
+/** Header seragam untuk sheet materi & tugas. */
+@Composable
+private fun BelajarSheetHeader(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    kicker: String,
+    title: String,
+    badge: (@Composable () -> Unit)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(cs.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = cs.onPrimaryContainer, modifier = Modifier.size(20.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = cs.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(cs.secondaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = kicker,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onSecondaryContainer,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        if (badge != null) {
+            Spacer(Modifier.width(8.dp))
+            badge()
+        }
+    }
+}
+
 @Composable
 private fun SurahDetailDialog(
     surah: id.quranova.app.data.Surah,
     memorization: id.quranova.app.data.Memorization?,
     onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
-    Sheet(onClose = onClose) {
-        val cs = MaterialTheme.colorScheme
-        val ext = LocalExtendedColors.current
-        val status = memorization?.status ?: MemorizationStatus.BELUM_SETOR
-        val statusPair = when (status) {
-            MemorizationStatus.LULUS -> ext.hafalanLulus
-            MemorizationStatus.MENUNGGU_REVIEW -> ext.hafalanReview
-            MemorizationStatus.PERLU_PERBAIKAN -> ext.hafalanRevisi
-            MemorizationStatus.BELUM_SETOR -> ext.hafalanBelum
+    val cs = MaterialTheme.colorScheme
+    val status = memorization?.status ?: MemorizationStatus.BELUM_SETOR
+    val statusPair = memorizationStatusPair(status)
+
+    QBottomSheet(onClose = onClose) {
+        HafalanSheetHeader(
+            surah = surah,
+            subtitle = "${surah.ayah} ayat · ${status.label}",
+            badge = statusPair,
+        )
+
+        if (!memorization?.note.isNullOrBlank()) {
+            Spacer(Modifier.height(14.dp))
+            HafalanNoteBlock(memorization = memorization, status = status)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "Surah ke-${surah.number} · ${surah.ayah} ayat",
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier
-                    .background(statusPair.container, RoundedCornerShape(999.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            ) {
-                Text(status.label, style = MaterialTheme.typography.labelSmall, color = statusPair.onContainer)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(surah.latin, style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
-        Spacer(Modifier.height(6.dp))
-        Text(surah.arabic, style = QuranTextStyles.arabicSurahTitle, color = cs.onSurface)
 
         if (memorization?.score != null) {
             Spacer(Modifier.height(14.dp))
@@ -570,33 +643,124 @@ private fun SurahDetailDialog(
             }
         }
 
-        if (!memorization?.note.isNullOrBlank()) {
-            Spacer(Modifier.height(12.dp))
-            val isRevision = status == MemorizationStatus.PERLU_PERBAIKAN
-            val noteBg = if (isRevision) ext.hafalanRevisi.container else cs.surfaceVariant
-            val noteFg = if (isRevision) ext.hafalanRevisi.onContainer else cs.onSurface
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(noteBg, MaterialTheme.shapes.medium)
-                    .padding(14.dp),
-            ) {
+        Spacer(Modifier.height(18.dp))
+        SecondaryButton("Tutup", onClick = onClose)
+    }
+}
+
+/** Header seragam untuk seluruh sheet hafalan (detail & setoran). */
+@Composable
+private fun HafalanSheetHeader(
+    surah: id.quranova.app.data.Surah,
+    subtitle: String,
+    badge: SemanticColorPair,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(QBrush.hero),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = surah.number.toString(),
+                fontFamily = GeistMono,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                color = HeroOnDarkPrimary,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = surah.latin,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(badge.container)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = badge.onContainer,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = surah.arabic,
+            style = QuranTextStyles.arabicSurahTitle,
+            color = cs.onSurface,
+        )
+    }
+}
+
+/** Catatan Pementor seragam: revisi pakai container merah, catatan lain netral. */
+@Composable
+private fun HafalanNoteBlock(
+    memorization: id.quranova.app.data.Memorization?,
+    status: MemorizationStatus,
+) {
+    val cs = MaterialTheme.colorScheme
+    val ext = LocalExtendedColors.current
+    val isRevision = status == MemorizationStatus.PERLU_PERBAIKAN
+    val noteBg = if (isRevision) ext.hafalanRevisi.container else cs.surfaceVariant
+    val noteFg = if (isRevision) ext.hafalanRevisi.onContainer else cs.onSurface
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(noteBg)
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (isRevision) "Catatan perbaikan Pementor" else "Catatan Pementor",
+                style = MaterialTheme.typography.labelMedium,
+                color = noteFg,
+                modifier = Modifier.weight(1f),
+            )
+            if (memorization?.score != null) {
                 Text(
-                    if (isRevision) "Keterangan perbaikan Pementor" else "Catatan Pementor",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = noteFg,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    memorization!!.note!!,
-                    style = MaterialTheme.typography.bodyMedium,
+                    "Nilai ${fmtScore(memorization.score)}",
+                    fontFamily = GeistMono,
+                    fontSize = 11.sp,
                     color = noteFg,
                 )
             }
         }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            memorization?.note.orEmpty(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = noteFg,
+        )
+    }
+}
 
-        Spacer(Modifier.height(16.dp))
-        SecondaryButton("Tutup", onClick = onClose)
+@Composable
+private fun memorizationStatusPair(status: MemorizationStatus): SemanticColorPair {
+    val ext = LocalExtendedColors.current
+    return when (status) {
+        MemorizationStatus.LULUS -> ext.hafalanLulus
+        MemorizationStatus.MENUNGGU_REVIEW -> ext.hafalanReview
+        MemorizationStatus.PERLU_PERBAIKAN -> ext.hafalanRevisi
+        MemorizationStatus.BELUM_SETOR -> ext.hafalanBelum
     }
 }
 
@@ -665,84 +829,16 @@ private fun SetoranDialog(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
         ) {
-            // Header surah: badge nomor + Latin/ayat di kiri, tulisan Arab Amiri di kanan
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(QBrush.hero),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = surah.number.toString(),
-                        fontFamily = GeistMono,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = HeroOnDarkPrimary,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = surah.latin,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = cs.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${surah.ayah} ayat · Setoran video",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = surah.arabic,
-                    style = QuranTextStyles.arabicSurahTitle,
-                    color = cs.onSurface,
-                )
-            }
+            val status = memorization?.status ?: MemorizationStatus.BELUM_SETOR
+            HafalanSheetHeader(
+                surah = surah,
+                subtitle = "${surah.ayah} ayat · ${if (status == MemorizationStatus.BELUM_SETOR) "Setoran video" else status.label}",
+                badge = memorizationStatusPair(status),
+            )
 
             if (!memorization?.note.isNullOrBlank()) {
                 Spacer(Modifier.height(14.dp))
-                val isRevision = memorization?.status == MemorizationStatus.PERLU_PERBAIKAN
-                val noteBg = if (isRevision) ext.hafalanRevisi.container else cs.surfaceVariant
-                val noteFg = if (isRevision) ext.hafalanRevisi.onContainer else cs.onSurface
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(noteBg)
-                        .padding(14.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (isRevision) "Catatan perbaikan Pementor" else "Catatan Pementor",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = noteFg,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (memorization?.score != null) {
-                            Text(
-                                "Nilai ${fmtScore(memorization.score)}",
-                                fontFamily = GeistMono,
-                                fontSize = 11.sp,
-                                color = noteFg,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        memorization!!.note!!,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = noteFg,
-                    )
-                }
+                HafalanNoteBlock(memorization = memorization, status = status)
             }
 
             Spacer(Modifier.height(18.dp))
@@ -902,36 +998,71 @@ private fun SetoranDialog(
 @Composable
 private fun MaterialDialog(material: Material, onClose: () -> Unit) {
     val context = LocalContext.current
-    Sheet(onClose = onClose) {
-        Text("Pertemuan ${material.meeting} · ${material.date}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Text(material.title, fontSize = 22.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(10.dp))
-        Text(material.summary, fontSize = 14.sp, lineHeight = 21.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(18.dp))
+    val cs = MaterialTheme.colorScheme
+    val fileType = material.file.substringAfterLast('.').uppercase().take(4).ifBlank { "FILE" }
+
+    QBottomSheet(onClose = onClose) {
+        BelajarSheetHeader(
+            icon = Lucide.BookOpen,
+            kicker = "Pertemuan ${material.meeting} · ${material.date}",
+            title = material.title,
+            badge = {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(cs.surfaceVariant)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = fileType,
+                        fontFamily = GeistMono,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = cs.onSurfaceVariant,
+                    )
+                }
+            },
+        )
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            material.summary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurface,
+        )
+
+        Spacer(Modifier.height(16.dp))
         QCard(padding = 14) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TintedIconBox(Lucide.BookOpen)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(material.file, fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        material.file,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = cs.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                     Spacer(Modifier.height(2.dp))
-                    Text("Berkas materi · diunggah Pementor", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        "Berkas materi · diunggah Pementor",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = cs.onSurfaceVariant,
+                    )
                 }
-                Text(
-                    material.file.substringAfterLast('.').uppercase().take(4).ifBlank { "FILE" },
-                    fontFamily = GeistMono,
-                    fontSize = 11.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
+
         if (material.url != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             PrimaryButton("Buka berkas", onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(material.url))) }
                     .onFailure { Toast.makeText(context, "Tidak ada aplikasi pembuka", Toast.LENGTH_SHORT).show() }
             })
         }
-        Spacer(Modifier.height(20.dp))
+
+        Spacer(Modifier.height(18.dp))
         SecondaryButton("Tutup", onClick = onClose)
     }
 }
@@ -1004,27 +1135,43 @@ private fun AssignmentDialog(
             uploading = false
         }
     }
-    Sheet(onClose = onClose) {
-        Text("Pertemuan ${assignment.meeting} · tenggat ${assignment.due}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(8.dp))
-        Text(assignment.title, fontSize = 22.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(10.dp))
-        Text(assignment.instructions, fontSize = 14.sp, lineHeight = 21.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+    QBottomSheet(onClose = onClose) {
+        val cs = MaterialTheme.colorScheme
+        BelajarSheetHeader(
+            icon = Lucide.NotebookPen,
+            kicker = "Pertemuan ${assignment.meeting} · tenggat ${assignment.due}",
+            title = assignment.title,
+            badge = when {
+                assignment.score != null -> {
+                    { StatusPill("Dinilai ${fmtScore(assignment.score)}", Tone.POSITIVE) }
+                }
+                already -> {
+                    { StatusPill("Terkumpul", Tone.NEUTRAL) }
+                }
+                else -> null
+            },
+        )
+        Spacer(Modifier.height(16.dp))
+        Text(
+            assignment.instructions,
+            style = MaterialTheme.typography.bodyMedium,
+            color = cs.onSurface,
+        )
         if (assignment.links.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            Text("Tautan tugas", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(16.dp))
+            Text("Tautan tugas", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
             assignment.links.forEachIndexed { index, link ->
                 if (index > 0) Spacer(Modifier.height(8.dp))
                 QCard(padding = 14) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Tautan ${index + 1}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Tautan ${index + 1}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 link,
-                                fontSize = 13.sp,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onSurface,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1042,26 +1189,31 @@ private fun AssignmentDialog(
         }
         Spacer(Modifier.height(16.dp))
         if (already) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Versi terakhir tersimpan", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Text(
-                        if (assignment.score != null) "Sudah dinilai Pementor" else "Menunggu penilaian Pementor",
-                        fontSize = 11.sp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            QCard(padding = 14) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TintedIconBox(Lucide.NotebookPen)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Versi terakhir tersimpan",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = cs.onSurface,
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            if (assignment.score != null) "Sudah dinilai Pementor" else "Menunggu penilaian Pementor",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                        )
+                    }
                 }
-                StatusPill(
-                    if (assignment.score != null) "Dinilai ${fmtScore(assignment.score)}" else "Terkumpul",
-                    if (assignment.score != null) Tone.POSITIVE else Tone.NEUTRAL,
-                )
             }
             if (assignment.feedback != null) {
                 Spacer(Modifier.height(12.dp))
                 QCard(padding = 14) {
-                    Text("Catatan Pementor", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Catatan Pementor", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     Spacer(Modifier.height(4.dp))
-                    Text(assignment.feedback, fontSize = 13.sp, lineHeight = 19.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                    Text(assignment.feedback, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
                 }
             }
             if (assignment.fileUrl != null) {
@@ -1069,12 +1221,12 @@ private fun AssignmentDialog(
                 QCard(padding = 14) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Berkas terkumpul", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Berkas terkumpul", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 assignment.fileUrl.substringAfterLast('/'),
-                                fontSize = 13.sp,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = cs.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -1090,9 +1242,9 @@ private fun AssignmentDialog(
                 }
             }
             if (assignment.version > 0 || localVersion != null) {
-                Spacer(Modifier.height(12.dp))
-                Text("Riwayat versi", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(16.dp))
+                Text("Riwayat versi", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
                 QCard(padding = 14) {
                     val current = localVersion ?: assignment.version
                     VersionRow(
@@ -1111,19 +1263,28 @@ private fun AssignmentDialog(
         }
         if (!already || canResubmit) {
             Spacer(Modifier.height(16.dp))
-            Text(if (canResubmit) "Kirim ulang rangkuman" else "Rangkuman", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
+            Text(
+                if (canResubmit) "Kirim ulang rangkuman" else "Rangkuman",
+                style = MaterialTheme.typography.labelMedium,
+                color = cs.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
             AssignmentEditor(text) { text = it }
             Spacer(Modifier.height(6.dp))
-            Text("${text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.size} kata", fontFamily = GeistMono, fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "${text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.size} kata",
+                fontFamily = GeistMono,
+                fontSize = 11.sp,
+                color = cs.onSurfaceVariant,
+            )
 
             Spacer(Modifier.height(14.dp))
-            Text("Lampiran berkas (opsional)", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
+            Text("Lampiran berkas (opsional)", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
+                    .border(1.dp, cs.outline, RoundedCornerShape(6.dp))
                     .clickable(enabled = !uploading) {
                         fileError = null
                         picker.launch(
@@ -1141,8 +1302,8 @@ private fun AssignmentDialog(
             ) {
                 Text(
                     pickedName ?: "Pilih berkas Word, PDF, atau PPT",
-                    fontSize = 13.sp,
-                    color = if (pickedName != null) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (pickedName != null) cs.onSurface else cs.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -1150,12 +1311,12 @@ private fun AssignmentDialog(
                 if (pickedName != null) {
                     TextAction("Hapus", onClick = { pickedBytes = null; pickedName = null })
                 } else {
-                    Text("Pilih", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
+                    Text("Pilih", style = MaterialTheme.typography.labelMedium, color = cs.primary)
                 }
             }
             if (fileError != null) {
                 Spacer(Modifier.height(6.dp))
-                Text(fileError!!, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                Text(fileError!!, style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -1169,9 +1330,8 @@ private fun AssignmentDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Resubmit diperbolehkan sebelum tenggat ${assignment.due}. Versi lama diarsipkan sebagai riwayat.",
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
                 )
             }
             already -> SecondaryButton("Tutup", onClick = onClose)
@@ -1184,9 +1344,8 @@ private fun AssignmentDialog(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "Terkumpul sebelum ${assignment.due}. Resubmit diperbolehkan selama belum dinilai.",
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
                 )
             }
         }

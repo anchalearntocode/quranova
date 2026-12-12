@@ -23,7 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,7 +55,17 @@ fun AttendanceStrip(
     val alpaColor = cs.error.copy(alpha = 0.78f)
 
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics(mergeDescendants = true) {
+                    val counts = AttendanceKind.entries
+                        .filter { it != AttendanceKind.BELUM }
+                        .joinToString(", ") { k -> "${k.label} ${cells.count { it == k }}" }
+                    contentDescription = "Rekap presensi: $counts"
+                },
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
             cells.forEach { kind ->
                 Box(
                     Modifier
@@ -69,7 +83,22 @@ fun AttendanceStrip(
                         )
                         .then(
                             if (kind == AttendanceKind.SAKIT) {
-                                Modifier.border(1.2.dp, sakitColor, RoundedCornerShape(4.dp))
+                                // Pola garis diagonal = isyarat kedua selain warna (WCAG 1.4.1).
+                                Modifier
+                                    .drawBehind {
+                                        val step = 5.dp.toPx()
+                                        var x = -size.height
+                                        while (x < size.width) {
+                                            drawLine(
+                                                color = sakitColor,
+                                                start = Offset(x, size.height),
+                                                end = Offset(x + size.height, 0f),
+                                                strokeWidth = 1.dp.toPx(),
+                                            )
+                                            x += step
+                                        }
+                                    }
+                                    .border(1.2.dp, sakitColor, RoundedCornerShape(4.dp))
                             } else {
                                 Modifier
                             },
