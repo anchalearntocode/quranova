@@ -32,7 +32,10 @@ import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.X
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import id.quranova.app.ui.theme.HeroOnDarkPrimary
+import id.quranova.app.ui.theme.QBrush
 import androidx.compose.ui.graphics.vector.ImageVector
 import id.quranova.app.ui.components.CardHeader
 import androidx.compose.material3.Icon
@@ -83,6 +86,10 @@ import id.quranova.app.ui.components.Tone
 import id.quranova.app.ui.components.fmt1
 import id.quranova.app.ui.components.fmtScore
 import id.quranova.app.ui.theme.GeistMono
+import id.quranova.app.ui.theme.AlpaRed
+import id.quranova.app.ui.theme.HadirGreen
+import id.quranova.app.ui.theme.IzinGrey
+import id.quranova.app.ui.theme.SakitYellow
 import id.quranova.app.ui.theme.LocalExtendedColors
 import id.quranova.app.ui.theme.QuranTextStyles
 
@@ -100,11 +107,11 @@ fun MahasiswaBerandaScreen(
     val approved = Sample.myApprovedGrade()
     val score = approved?.score ?: p.recommended(w)
     val letter = approved?.letter ?: p.letter(w)
-    val nextTask = Sample.assignments.firstOrNull { !it.submitted }
+    val nextTask = Sample.assignments.firstOrNull { it.score == null }
     val nextSurah = Sample.surahs.getOrNull(p.surahPassed)
     val myGroup = Sample.myGroupName.ifBlank { p.student.group }
-    val bookedSlot = Sample.slots.firstOrNull {
-        myGroup.isNotBlank() && (it.takenBy == myGroup || it.takenBy?.endsWith(myGroup) == true)
+    val myRelation = Sample.relations.firstOrNull {
+        it.isActive && (it.groupId == Sample.myGroupId || (Sample.myGroupId == null && it.groupName == myGroup))
     }
     var attendanceOpen by remember { mutableStateOf(false) }
 
@@ -125,12 +132,12 @@ fun MahasiswaBerandaScreen(
     Spacer(Modifier.height(6.dp))
     MahasiswaQuickMenuGrid(
         items = listOf(
-            QuickMenuAction("Tugas", Lucide.NotebookPen, MenuTone.NAVY) { onOpenBelajar("Tugas") },
-            QuickMenuAction("Materi", Lucide.BookText, MenuTone.SLATE) { onOpenBelajar("Materi") },
-            QuickMenuAction("Kuis", Lucide.ListChecks, MenuTone.VIOLET) { onOpenBelajar("Kuis") },
-            QuickMenuAction("Hafalan", Lucide.BookOpen, MenuTone.EMERALD, onOpenHafalan),
-            QuickMenuAction("Presensi", Lucide.CalendarCheck, MenuTone.AMBER) { attendanceOpen = true },
-            QuickMenuAction("Nilai", Lucide.Award, MenuTone.DEEP, onOpenNilai),
+            QuickMenuAction("Tugas", Lucide.NotebookPen) { onOpenBelajar("Tugas") },
+            QuickMenuAction("Materi", Lucide.BookText) { onOpenBelajar("Materi") },
+            QuickMenuAction("Kuis", Lucide.ListChecks) { onOpenBelajar("Kuis") },
+            QuickMenuAction("Hafalan", Lucide.BookOpen, onOpenHafalan),
+            QuickMenuAction("Presensi", Lucide.CalendarCheck) { attendanceOpen = true },
+            QuickMenuAction("Nilai", Lucide.Award, onOpenNilai),
         ),
     )
 
@@ -142,33 +149,47 @@ fun MahasiswaBerandaScreen(
                 Spacer(Modifier.width(6.dp))
             }
             GenderBadge(Sample.myGender ?: p.student.gender)
-            if (bookedSlot != null) {
+            if (myRelation != null) {
                 Spacer(Modifier.width(6.dp))
-                StatusPill("Terkunci", Tone.POSITIVE)
+                StatusPill("Terjadwal", Tone.POSITIVE)
             }
         }
-        if (bookedSlot != null) {
+        if (myRelation != null) {
             Spacer(Modifier.height(10.dp))
-            Text("${bookedSlot.day}, ${bookedSlot.date}", style = MaterialTheme.typography.headlineSmall, color = cs.onSurface)
+            Text(
+                "${myRelation.dayName}, ${myRelation.time}",
+                style = MaterialTheme.typography.headlineSmall,
+                color = cs.onSurface,
+            )
             Spacer(Modifier.height(2.dp))
-            Text("${bookedSlot.time} · ${bookedSlot.mentor}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-            if (bookedSlot.subuh) {
+            Text(
+                "Bersama ${myRelation.mentor} · setiap pekan",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Berlanjut sampai ${Sample.term?.endDate ?: "akhir semester"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = cs.onSurfaceVariant,
+            )
+            if (myRelation.subuh) {
                 Spacer(Modifier.height(8.dp))
                 StatusPill("Sesi subuh", Tone.DATA)
             }
             if (onOpenBooking != null) {
                 Spacer(Modifier.height(14.dp))
-                SecondaryButton("Kelola War Booking", onClick = onOpenBooking)
+                SecondaryButton("Kelola Pementor Kelas", onClick = onOpenBooking)
             }
         } else {
             Spacer(Modifier.height(12.dp))
             EmptyFrame(
-                if (onOpenBooking != null) "Belum ada jadwal bimbingan pekan ini."
-                else "Belum ada jadwal bimbingan pekan ini. Slot akan muncul setelah PJ kelas mengunci jadwal.",
+                if (onOpenBooking != null) "Kelas belum memilih Pementor."
+                else "Jadwal bimbingan belum ditetapkan. PJ kelas akan memilih Pementor untuk semester ini.",
             )
             if (onOpenBooking != null) {
                 Spacer(Modifier.height(14.dp))
-                PrimaryButton("Buka War Booking", onClick = onOpenBooking)
+                PrimaryButton("Atur Pementor Kelas", onClick = onOpenBooking)
             }
         }
     }
@@ -176,7 +197,7 @@ fun MahasiswaBerandaScreen(
     Spacer(Modifier.height(12.dp))
     QCard {
         CardHeader(Lucide.NotebookPen, "Tugas terdekat") {
-            if (nextTask != null) StatusPill(nextTask.dueNote, Tone.WARNING)
+            if (nextTask != null) StatusPill("Tenggat ${nextTask.due}", Tone.WARNING)
         }
         if (nextTask != null) {
             Spacer(Modifier.height(8.dp))
@@ -189,21 +210,21 @@ fun MahasiswaBerandaScreen(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Pertemuan ${nextTask.meeting} · tenggat ${nextTask.due}",
+                "Tenggat ${nextTask.due} · ${nextTask.links.size} tautan",
                 style = MaterialTheme.typography.bodySmall,
                 color = cs.onSurfaceVariant,
             )
             Spacer(Modifier.height(14.dp))
             ProgressTrack(
                 ratio = if (p.tugasTotal == 0) 0f else p.tugasDone.toFloat() / p.tugasTotal,
-                left = "Terkumpul",
+                left = "Dinilai",
                 right = "${p.tugasDone} dari ${p.tugasTotal} tugas",
             )
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Kumpulkan tugas", onClick = { onOpenBelajar("Tugas") })
+            PrimaryButton("Buka tugas", onClick = { onOpenBelajar("Tugas") })
         } else {
             Spacer(Modifier.height(12.dp))
-            EmptyFrame("Semua tugas sudah terkumpul. Tugas baru akan tampil di sini saat diberikan pementor.")
+            EmptyFrame("Semua tugas sudah dinilai. Tugas baru akan tampil di sini saat diberikan pementor.")
         }
     }
 
@@ -225,56 +246,30 @@ fun MahasiswaBerandaScreen(
         onClick = onOpenNilai,
     )
 
-    val izinCount = p.attendance.count { it == AttendanceKind.IZIN }
-    val sakitCount = p.attendance.count { it == AttendanceKind.SAKIT }
-    val alpaCount = p.attendance.count { it == AttendanceKind.ALPA }
-
     SectionHead("Kehadiran", action = "Riwayat", onAction = { attendanceOpen = true })
     QCard(onClick = { attendanceOpen = true }) {
         val pct = p.attendancePct
-        val pctPair = when {
-            pct >= 75.0 -> ext.statusVerified
-            pct >= 50.0 -> ext.statusPending
-            else -> ext.statusRejected
-        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        "${p.hadir}",
-                        fontFamily = GeistMono,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cs.onSurface,
-                    )
-                    Text(
-                        " / ${p.meetingsHeld} pertemuan",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = cs.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
-                }
-                Spacer(Modifier.height(6.dp))
                 Text(
-                    "Kehadiran bimbingan pekanan",
+                    "Kehadiran bimbingan",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Pekanan bersama pementor",
                     style = MaterialTheme.typography.labelSmall,
                     color = cs.onSurfaceVariant,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(pctPair.container)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(
-                    "${fmtScore(pct)}%",
-                    fontFamily = GeistMono,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = pctPair.onContainer,
-                )
-            }
+            Spacer(Modifier.width(12.dp))
+            ProgressRing(
+                ratio = if (p.meetingsHeld > 0) (pct / 100.0).toFloat() else 0f,
+                label = "${fmtScore(pct)}%",
+                size = 62,
+                accentColor = cs.tertiary,
+            )
         }
         Spacer(Modifier.height(14.dp))
         AttendanceStrip(p.attendance, showLegend = false)
@@ -287,33 +282,13 @@ fun MahasiswaBerandaScreen(
         Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AttendanceCountCell(
-                dotColor = cs.tertiary,
-                count = p.hadir,
-                label = "Hadir",
-                modifier = Modifier.weight(1f),
-            )
-            AttendanceCountCell(
-                dotColor = cs.secondary.copy(alpha = 0.65f),
-                count = izinCount,
-                label = "Izin",
-                modifier = Modifier.weight(1f),
-            )
-            AttendanceCountCell(
-                dotColor = Color.Transparent,
-                borderColor = cs.outline,
-                count = sakitCount,
-                label = "Sakit",
-                modifier = Modifier.weight(1f),
-            )
-            AttendanceCountCell(
-                dotColor = cs.error.copy(alpha = 0.78f),
-                count = alpaCount,
-                label = "Alpa",
-                modifier = Modifier.weight(1f),
-            )
+            AttendanceLegendChip(label = "Hadir", color = HadirGreen)
+            AttendanceLegendChip(label = "Izin", color = IzinGrey)
+            AttendanceLegendChip(label = "Sakit", color = SakitYellow)
+            AttendanceLegendChip(label = "Alpa", color = AlpaRed)
         }
     }
 
@@ -451,10 +426,10 @@ fun MahasiswaBerandaScreen(
         }
     }
 
-    SectionHead("Kuis latihan", action = "Kerjakan", onAction = { onOpenBelajar("Kuis") })
+    SectionHead("Kuis / Google Form", action = "Buka", onAction = { onOpenBelajar("Kuis") })
     QCard {
         if (Sample.quizzes.isEmpty()) {
-            EmptyFrame("Belum ada kuis aktif. Kuis baru muncul setelah dibuka dosen pengampu.")
+            EmptyFrame("Belum ada kuis. Kuis baru muncul saat dibagikan Pementor.")
         }
         Sample.quizzes.forEachIndexed { index, quiz ->
             if (index > 0) {
@@ -473,19 +448,19 @@ fun MahasiswaBerandaScreen(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        "${quiz.window} · ${quiz.durationMin} menit",
+                        "Tenggat ${quiz.due}",
                         style = MaterialTheme.typography.bodySmall,
                         color = cs.onSurfaceVariant,
                     )
                 }
                 Spacer(Modifier.width(10.dp))
-                if (quiz.done) {
+                if (quiz.score != null) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text(fmtScore(quiz.score ?: 0.0), fontFamily = GeistMono, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cs.onSurface)
                         Text("nilai", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     }
                 } else {
-                    StatusPill("Belum", Tone.NEUTRAL)
+                    StatusPill("Belum dinilai", Tone.NEUTRAL)
                 }
             }
         }
@@ -497,38 +472,23 @@ fun MahasiswaBerandaScreen(
 }
 
 @Composable
-private fun AttendanceCountCell(
-    dotColor: Color,
-    count: Int,
+private fun AttendanceLegendChip(
     label: String,
-    modifier: Modifier = Modifier,
+    color: Color = Color.Transparent,
     borderColor: Color? = null,
 ) {
     val cs = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-                    .then(if (borderColor != null) Modifier.border(1.dp, borderColor, CircleShape) else Modifier),
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = count.toString(),
-                fontFamily = GeistMono,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = cs.onSurface,
-            )
-        }
-        Spacer(Modifier.height(2.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(12.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(color)
+                .then(if (borderColor != null) Modifier.border(1.dp, borderColor, RoundedCornerShape(3.dp)) else Modifier),
+        )
+        Spacer(Modifier.width(6.dp))
         Text(
-            text = label,
+            label,
             style = MaterialTheme.typography.labelSmall,
             color = cs.onSurfaceVariant,
             maxLines = 1,
@@ -604,26 +564,15 @@ private fun HafalanMilestoneBar(passed: Int, targetA: Int) {
 private data class QuickMenuAction(
     val label: String,
     val icon: ImageVector,
-    val tone: MenuTone,
     val onClick: () -> Unit,
 )
 
-/** Warna menu cepat diambil dari token semantik, bukan hex langsung. */
-private enum class MenuTone { NAVY, SLATE, VIOLET, EMERALD, AMBER, DEEP }
+/** Seragam: semua kotak menu cepat berlatar biru gelap dengan ikon putih (token, bukan hex). */
+private val quickMenuIconTint: Color
+    @Composable get() = HeroOnDarkPrimary
 
-@Composable
-private fun menuToneColors(tone: MenuTone): Pair<Color, Color> {
-    val cs = MaterialTheme.colorScheme
-    val ext = LocalExtendedColors.current
-    return when (tone) {
-        MenuTone.NAVY -> cs.primaryContainer to cs.onPrimaryContainer
-        MenuTone.SLATE -> cs.secondaryContainer to cs.onSecondaryContainer
-        MenuTone.VIOLET -> ext.videoBadge.container to ext.videoBadge.onContainer
-        MenuTone.EMERALD -> cs.tertiaryContainer to cs.onTertiaryContainer
-        MenuTone.AMBER -> ext.statusPending.container to ext.statusPending.onContainer
-        MenuTone.DEEP -> ext.slotBooked.container to ext.slotBooked.onContainer
-    }
-}
+private val quickMenuBg: Brush
+    @Composable get() = QBrush.hero
 
 @Composable
 private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
@@ -637,7 +586,6 @@ private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     rowItems.forEach { item ->
-                        val (bg, fg) = menuToneColors(item.tone)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -650,13 +598,13 @@ private fun MahasiswaQuickMenuGrid(items: List<QuickMenuAction>) {
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(bg),
+                                    .background(quickMenuBg),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = null,
-                                    tint = fg,
+                                    tint = quickMenuIconTint,
                                     modifier = Modifier.size(22.dp),
                                 )
                             }
@@ -796,8 +744,8 @@ fun MahasiswaNilaiScreen() {
     SectionHead("Komponen nilai")
     QCard {
         ScoreBarRow("Kehadiran", w.attendance, p.attendancePct)
-        ScoreBarRow("Tugas rangkuman", w.assignment, p.avgAssignment)
-        ScoreBarRow("Kuis latihan", w.quiz, p.avgQuiz)
+        ScoreBarRow("Tugas", w.assignment, p.avgAssignment)
+        ScoreBarRow("Kuis / Google Form", w.quiz, p.avgQuiz)
         ScoreBarRow("Capaian hafalan", w.memorization, p.hafalanPct)
         ScoreBarRow("Progres mentoring", w.mentor, p.mentorScore)
         Spacer(Modifier.height(10.dp))

@@ -5,7 +5,7 @@ Aplikasi Android mentoring Al-Qur'an kampus — dibangun dengan Jetpack Compose 
 ## Fitur
 
 - **Autentikasi & peran**: Mahasiswa, PJ Kelas, Pementor, Dosen, Admin.
-- **War Booking**: PJ menandai waktu kosong kelas, memesan slot Pementor yang cocok secara atomik.
+- **Pementor & relasi kelas**: Pementor membuka maksimal tiga jadwal tetap (hari + jam) per semester; PJ kelas memilih satu jadwal secara atomik. Relasi berlaku sampai akhir semester dan dapat dilepas dengan alasan; sesi bimbingan mingguan dibuat otomatis dari pola jadwal.
 - **Setoran hafalan**: mahasiswa merekam atau mengunggah video bacaan untuk surah pilihan, Pementor menilai.
 - **Materi & tugas**: Pementor mengunggah materi (Word/PDF/PPT), mahasiswa mengumpulkan berkas.
 - **Presensi, bank soal, dan rekap nilai**.

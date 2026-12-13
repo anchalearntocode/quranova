@@ -190,63 +190,104 @@ data class Assignment(
     val title: String,
     val meeting: Int,
     val due: String,
-    val dueNote: String,
     val instructions: String,
-    val submitted: Boolean,
-    val version: Int = 0,
+    val links: List<String> = emptyList(),
+    val createdAt: String = "",
     val score: Double? = null,
     val feedback: String? = null,
-    val summary: String? = null,
-    val fileUrl: String? = null,
-    val links: List<String> = emptyList(),
-    val collected: Int = 0,
-)
+    /** Jumlah tugas kelompok (untuk progres dinilai Pementor). */
+    val taskTotal: Int = 0,
+    /** Jumlah mahasiswa yang sudah dinilai untuk tugas ini. */
+    val done: Int = 0,
+    /** Komentar/hasil pengumpulan mahasiswa untuk tugas ini. */
+    val submissionNote: String? = null,
+    val submissionFileUrl: String? = null,
+    val submittedAt: String? = null,
+) {
+    val graded: Boolean get() = score != null
+    val submitted: Boolean get() = !submissionNote.isNullOrBlank() || !submissionFileUrl.isNullOrBlank()
 
-data class QuizQuestion(
-    val text: String,
-    val options: List<String>,
-    val correct: Int,
-)
+    fun withSubmission(note: String?, fileUrl: String?, at: String?): Assignment =
+        copy(
+            submissionNote = note?.ifBlank { null } ?: submissionNote,
+            submissionFileUrl = fileUrl?.ifBlank { null } ?: submissionFileUrl,
+            submittedAt = at ?: submittedAt,
+        )
+}
 
 data class Quiz(
     val id: String,
     val title: String,
-    val questions: List<QuizQuestion>,
-    val durationMin: Int,
-    val window: String,
-    val done: Boolean = false,
+    val link: String,
+    val due: String,
+    val createdAt: String = "",
     val score: Double? = null,
 )
 
-data class Slot(
-    val id: String,
-    val mentor: String,
-    val day: String,
-    val date: String,
-    val time: String,
-    val subuh: Boolean,
-    val takenBy: String? = null,
-    val published: Boolean = true,
-    val mentorId: Long? = null,
-    val gender: Gender? = null,
-    val status: String? = null,
-    val isoDate: String? = null,
-    val start: String? = null,
-    val end: String? = null,
-    val number: Int = 0,
+/** Nilai satu tugas/kuis yang sudah diisi Pementor. */
+data class TaskGrade(
+    val kind: String,
+    val taskId: Long,
+    val studentId: Long,
+    val score: Double,
+    val feedback: String?,
+    val gradedAt: String,
+    val submissionNote: String? = null,
+    val submissionFileUrl: String? = null,
+    val submittedAt: String? = null,
 )
 
-data class Booking(
-    val id: String,
-    val mentor: String,
-    val date: String,
-    val time: String,
-    val status: String,
-    val note: String,
-    val slotId: Long? = null,
-    val groupId: Long? = null,
-    val rawStatus: String? = null,
+/** Semester mentoring. Relasi kelas-Pementor berakhir saat semester selesai. */
+data class Term(
+    val id: Long,
+    val name: String,
+    val startDate: String,
+    val endDate: String,
 )
+
+/** Tawaran jadwal tetap Pementor: pola hari + jam yang berulang tiap pekan. */
+data class Offering(
+    val id: Long,
+    val mentorId: Long,
+    val mentor: String,
+    val gender: Gender,
+    val day: Int,
+    val dayName: String,
+    val start: String,
+    val end: String,
+    val subuh: Boolean,
+    val status: String,
+    val takenByGroup: String? = null,
+    val takenByGroupId: Long? = null,
+) {
+    val time: String get() = "${start.take(5).replace(':', '.')}–${end.take(5).replace(':', '.')}"
+    val isOpen: Boolean get() = status == "OPEN"
+}
+
+/** Relasi kelas dengan Pementor yang berlaku sampai akhir semester. */
+data class MentoringRelation(
+    val id: Long,
+    val groupId: Long,
+    val groupName: String,
+    val classId: Long,
+    val mentorId: Long,
+    val mentor: String,
+    val offeringId: Long,
+    val day: Int,
+    val dayName: String,
+    val start: String,
+    val end: String,
+    val subuh: Boolean,
+    val termEndIso: String,
+    val startedAt: String,
+    val endedAt: String?,
+    val status: String,
+    val endReason: String?,
+    val endedBy: String?,
+) {
+    val time: String get() = "${start.take(5).replace(':', '.')}–${end.take(5).replace(':', '.')}"
+    val isActive: Boolean get() = status == "ACTIVE" && termEndIso >= java.time.LocalDate.now().toString()
+}
 
 data class Availability(
     val id: Long,
@@ -298,26 +339,6 @@ data class PendingSetoran(
     val videoPath: String?,
     val note: String?,
     val submittedAt: String,
-)
-
-data class PendingSubmission(
-    val id: Long,
-    val assignmentTitle: String,
-    val studentName: String,
-    val version: Int,
-    val fileUrl: String?,
-    val summary: String?,
-    val submittedAt: String,
-    val score: Double?,
-)
-
-data class QuestionItem(
-    val topic: String,
-    val question: String,
-    val active: Boolean,
-    val answer: String,
-    val id: Long? = null,
-    val options: List<String> = emptyList(),
 )
 
 data class WhitelistEntry(

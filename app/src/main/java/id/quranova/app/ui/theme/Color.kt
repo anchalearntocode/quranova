@@ -38,6 +38,12 @@ val ErrorRed = Color(0xFFDC2626)
 val ErrorContainerLight = Color(0xFFFEE2E2)
 val OnErrorContainerLight = Color(0xFF991B1B)
 
+// Warna status presensi (terang, terbedakan jelas).
+val HadirGreen = Color(0xFF22C55E)
+val IzinGrey = Color(0xFF475569)
+val SakitYellow = Color(0xFFFACC15)
+val AlpaRed = Color(0xFFEF4444)
+
 // Dark Mode Core
 val DarkSurfaceVariant = Color(0xFF163858)
 val DarkSecondary = Color(0xFF6BA3C7)

@@ -30,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.ListChecks
+import com.composables.icons.lucide.Inbox
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.NotebookPen
 import com.composables.icons.lucide.Upload
@@ -41,11 +43,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import id.quranova.app.ui.components.TintedIconBox
 import id.quranova.app.ui.theme.HeroChipBg
@@ -109,18 +113,21 @@ import kotlinx.coroutines.launch
 @Composable
 fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
     val p = Sample.myProgress()
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var tab by remember { mutableStateOf(initialTab) }
     var openMaterial by remember { mutableStateOf<Material?>(null) }
-    var openAssignment by remember { mutableStateOf<Assignment?>(null) }
+    var openTask by remember { mutableStateOf<Assignment?>(null) }
     var openQuiz by remember { mutableStateOf<Quiz?>(null) }
-    val submitted = remember { mutableStateMapOf<String, Int>() }
-    val quizScores = remember { mutableStateMapOf<String, Double>() }
+
+    fun openLink(url: String) {
+        runCatching {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }.onFailure { Toast.makeText(context, "Tautan tidak valid atau tidak ada aplikasi pembuka", Toast.LENGTH_LONG).show() }
+    }
 
     PageHead(
         "Materi & tugas",
-        "${p.tugasDone} dari ${Sample.assignments.size} tugas terkumpul",
+        "${p.tugasDone} dari ${Sample.assignments.size} tugas dinilai · ${p.quizDone} dari ${Sample.quizzes.size} kuis dinilai",
     )
     UnderlineTabs(listOf("Tugas", "Materi", "Kuis"), tab, { tab = it })
     Spacer(Modifier.height(14.dp))
@@ -130,6 +137,14 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
             if (Sample.materials.isEmpty()) {
                 EmptyFrame("Belum ada materi dari Pementor")
             } else {
+                if (Sample.materials.any { it.title.isBlank() }) {
+                    Text(
+                        "Sebagian data materi tidak lengkap (judul kosong).",
+                        fontSize = 12.sp,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
                     "${Sample.materials.size} materi · pertemuan ${Sample.materials.minOf { it.meeting }}–${Sample.materials.maxOf { it.meeting }}",
                     fontSize = 12.sp,
@@ -155,7 +170,13 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
                                     modifier = Modifier.width(30.dp),
                                 )
                                 Column(Modifier.weight(1f)) {
-                                    Text(material.title, fontSize = 14.sp, lineHeight = 19.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                                    Text(
+                                        material.title.ifBlank { "(Judul materi kosong)" },
+                                        fontSize = 14.sp,
+                                        lineHeight = 19.sp,
+                                        fontStyle = if (material.title.isBlank()) FontStyle.Italic else FontStyle.Normal,
+                                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                                    )
                                     Spacer(Modifier.height(2.dp))
                                     Text("${material.date} · ${material.file}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
@@ -178,42 +199,37 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
                 Spacer(Modifier.height(10.dp))
             }
             Sample.assignments.forEach { assignment ->
-                val localVersion = submitted[assignment.id]
-                val done = assignment.submitted || localVersion != null
-                QCard(
-                    modifier = Modifier.padding(bottom = 10.dp),
-                    onClick = { openAssignment = assignment },
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Pertemuan ${assignment.meeting}",
-                            fontSize = 11.sp,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        when {
-                            assignment.score != null -> StatusPill("Dinilai ${fmtScore(assignment.score)}", Tone.POSITIVE)
-                            done -> StatusPill("Terkumpul", Tone.POSITIVE)
-                            else -> StatusPill(assignment.dueNote, Tone.WARNING)
+                QCard(modifier = Modifier.padding(bottom = 10.dp)) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { openTask = assignment },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Tugas",
+                                fontSize = 11.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (assignment.score != null) {
+                                StatusPill("Dinilai ${fmtScore(assignment.score)}", Tone.POSITIVE)
+                            } else {
+                                StatusPill("Belum dinilai", Tone.NEUTRAL)
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(assignment.title, fontSize = 16.sp, lineHeight = 21.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Tenggat ${assignment.due}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (assignment.feedback != null) {
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Text(
-                            "Catatan Pementor: ${assignment.feedback}",
-                            fontSize = 12.sp,
-                            lineHeight = 17.sp,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
+                            assignment.title.ifBlank { "(Judul tugas kosong)" },
+                            fontSize = 16.sp,
+                            lineHeight = 21.sp,
+                            fontStyle = if (assignment.title.isBlank()) FontStyle.Italic else FontStyle.Normal,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                         )
-                    } else if (done && (localVersion ?: assignment.version) > 0) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("Terkirim · versi ${localVersion ?: assignment.version}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(4.dp))
+                        Text("Tenggat ${assignment.due}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        TextAction("Lihat detail", onClick = { openTask = assignment })
                     }
                 }
             }
@@ -224,29 +240,37 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
                 Spacer(Modifier.height(10.dp))
             }
             Sample.quizzes.forEach { quiz ->
-                val score = quizScores[quiz.id] ?: quiz.score
                 QCard(modifier = Modifier.padding(bottom = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "${quiz.questions.size} soal · ${quiz.durationMin} menit",
-                            fontSize = 11.sp,
-                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (score != null) StatusPill("Selesai", Tone.POSITIVE) else StatusPill("Belum", Tone.NEUTRAL)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(quiz.title, fontSize = 16.sp, lineHeight = 21.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    Spacer(Modifier.height(4.dp))
-                    Text("Jendela ${quiz.window} · satu kali pengerjaan", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(12.dp))
-                    if (score != null) {
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(fmtScore(score), fontFamily = GeistMono, fontSize = 24.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                            Text("  dari 100", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { openQuiz = quiz },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Kuis · Google Form",
+                                fontSize = 11.sp,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (quiz.score != null) {
+                                StatusPill("Nilai ${fmtScore(quiz.score)}", Tone.POSITIVE)
+                            } else {
+                                StatusPill("Belum dinilai", Tone.NEUTRAL)
+                            }
                         }
-                    } else {
-                        SecondaryButton("Kerjakan kuis", onClick = { openQuiz = quiz })
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            quiz.title.ifBlank { "(Judul kuis kosong)" },
+                            fontSize = 16.sp,
+                            lineHeight = 21.sp,
+                            fontStyle = if (quiz.title.isBlank()) FontStyle.Italic else FontStyle.Normal,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text("Tenggat ${quiz.due}", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        TextAction("Lihat detail", onClick = { openQuiz = quiz })
                     }
                 }
             }
@@ -256,72 +280,11 @@ fun MahasiswaBelajarScreen(initialTab: String = "Tugas") {
     openMaterial?.let { material ->
         MaterialDialog(material, onClose = { openMaterial = null })
     }
-    openAssignment?.let { assignment ->
-        AssignmentDialog(
-            assignment = assignment,
-            localVersion = submitted[assignment.id],
-            onClose = { openAssignment = null },
-            onSubmit = { version, text, fileUrl ->
-                val profile = Live.profile
-                val aid = assignment.id.toLongOrNull()
-                if (profile == null || aid == null) {
-                    Toast.makeText(context, "Sesi tidak valid, tarik ke bawah untuk menyegarkan data.", Toast.LENGTH_LONG).show()
-                } else {
-                    scope.launch {
-                        RepoWrite.submitAssignment(aid, profile.id, text, fileUrl).onSuccess {
-                            Live.assignments = Live.assignments.map {
-                                if (it.id == assignment.id) it.copy(submitted = true, version = version, summary = text, fileUrl = fileUrl ?: it.fileUrl)
-                                else it
-                            }
-                            submitted[assignment.id] = version
-                            openAssignment = null
-                            Toast.makeText(context, "Tugas berhasil terkumpul", Toast.LENGTH_SHORT).show()
-                            Sync.refresh(profile)
-                        }.onFailure {
-                            Toast.makeText(
-                                context,
-                                it.message ?: "Gagal mengirim tugas",
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    }
-                }
-            },
-        )
+    openTask?.let { assignment ->
+        TugasDetailSheet(assignment, onClose = { openTask = null }, onOpenLink = ::openLink)
     }
     openQuiz?.let { quiz ->
-        QuizDialog(
-            quiz = quiz,
-            onClose = { openQuiz = null },
-            onFinish = { score, correct, answers ->
-                val profile = Live.profile
-                val qid = quiz.id.toLongOrNull()
-                if (profile != null && qid != null && quiz.questions.isNotEmpty()) {
-                    scope.launch {
-                        RepoWrite.submitQuizAttempt(
-                            quizId = qid,
-                            studentId = profile.id,
-                            answers = answers,
-                            correctCount = correct,
-                            totalQuestions = quiz.questions.size,
-                            score = score,
-                        ).onSuccess {
-                            quizScores[quiz.id] = score
-                            Live.quizzes = Live.quizzes.map {
-                                if (it.id == quiz.id) it.copy(done = true, score = score) else it
-                            }
-                            openQuiz = null
-                            Toast.makeText(context, "Nilai kuis (${fmtScore(score)}) tersimpan", Toast.LENGTH_SHORT).show()
-                            Sync.refresh(profile)
-                        }.onFailure {
-                            Toast.makeText(context, it.message ?: "Gagal menyimpan hasil kuis", Toast.LENGTH_LONG).show()
-                        }
-                    }
-                } else {
-                    openQuiz = null
-                }
-            },
-        )
+        KuisDetailSheet(quiz, onClose = { openQuiz = null }, onOpenLink = ::openLink)
     }
 }
 
@@ -402,12 +365,6 @@ fun MahasiswaHafalanScreen() {
                 }
                 StatusPill("${pendingReviews.size} setoran", Tone.DATA)
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "Kamu tetap bisa menyetor surah lain sambil menunggu penilaian Pementor.",
-                fontSize = 11.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
         Spacer(Modifier.height(10.dp))
     }
@@ -563,6 +520,7 @@ private fun BelajarSheetHeader(
     kicker: String,
     title: String,
     badge: (@Composable () -> Unit)? = null,
+    fallbackTitle: String = "Detail",
 ) {
     val cs = MaterialTheme.colorScheme
     Row(
@@ -581,8 +539,11 @@ private fun BelajarSheetHeader(
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                text = title.ifBlank { fallbackTitle },
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontWeight = if (title.isBlank()) FontWeight.SemiBold else FontWeight.Bold,
+                    fontStyle = if (title.isBlank()) FontStyle.Italic else FontStyle.Normal,
+                ),
                 color = cs.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1025,11 +986,15 @@ private fun MaterialDialog(material: Material, onClose: () -> Unit) {
         )
 
         Spacer(Modifier.height(16.dp))
-        Text(
-            material.summary,
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurface,
-        )
+        if (material.summary.isBlank()) {
+            EmptyInfo("Ringkasan materi belum diisi oleh Pementor.")
+        } else {
+            Text(
+                material.summary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurface,
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
         QCard(padding = 14) {
@@ -1038,9 +1003,10 @@ private fun MaterialDialog(material: Material, onClose: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        material.file,
+                        material.file.ifBlank { "(Berkas materi kosong)" },
                         style = MaterialTheme.typography.titleSmall,
                         color = cs.onSurface,
+                        fontStyle = if (material.file.isBlank()) FontStyle.Italic else FontStyle.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1068,419 +1034,288 @@ private fun MaterialDialog(material: Material, onClose: () -> Unit) {
 }
 
 @Composable
-private fun AssignmentDialog(
+private fun TugasDetailSheet(
     assignment: Assignment,
-    localVersion: Int?,
     onClose: () -> Unit,
-    onSubmit: (Int, String, String?) -> Unit,
+    onOpenLink: (String) -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var text by remember { mutableStateOf(assignment.summary.orEmpty()) }
-    var pickedName by remember { mutableStateOf<String?>(null) }
-    var pickedBytes by remember { mutableStateOf<ByteArray?>(null) }
-    var pickedMime by remember { mutableStateOf("application/octet-stream") }
-    var uploading by remember { mutableStateOf(false) }
-    var fileError by remember { mutableStateOf<String?>(null) }
-    val already = assignment.submitted || localVersion != null
-    val canResubmit = already && assignment.score == null
+    var openSubmit by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf(assignment.submissionNote.orEmpty()) }
+    var fileName by remember { mutableStateOf<String?>(null) }
+    var fileBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var fileMime by remember { mutableStateOf("application/octet-stream") }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
                 val resolver = context.contentResolver
-                var name = "tugas-${assignment.id}"
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                var name = "berkas-tugas"
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null)?.use { c ->
                     val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     if (idx >= 0 && c.moveToFirst()) name = c.getString(idx) ?: name
                 }
                 val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
                 if (bytes.isEmpty()) {
-                    fileError = "Berkas kosong atau tidak dapat dibaca"
+                    error = "Berkas kosong atau tidak dapat dibaca"
                 } else {
-                    pickedName = name
-                    pickedBytes = bytes
-                    pickedMime = resolver.getType(uri) ?: "application/octet-stream"
-                    fileError = null
+                    fileBytes = bytes
+                    fileName = name
+                    fileMime = resolver.getType(uri) ?: "application/octet-stream"
+                    error = null
                 }
-            }.onFailure { fileError = it.friendlyMessage("Gagal membaca berkas. Silakan pilih berkas lain.") }
+            }.onFailure { error = it.friendlyMessage("Gagal membaca berkas. Silakan pilih berkas lain.") }
         }
     }
 
-    fun submit(version: Int) {
-        val profile = Live.profile
-        val aid = assignment.id.toLongOrNull()
-        val bytes = pickedBytes
-        if (profile == null || aid == null) {
-            onSubmit(version, text.trim(), null)
-            return
-        }
-        if (bytes == null) {
-            onSubmit(version, text.trim(), null)
-            return
-        }
-        uploading = true
-        scope.launch {
-            RepoWrite.uploadAssignmentFile(
-                assignmentId = aid,
-                studentId = profile.id,
-                bytes = bytes,
-                fileName = pickedName ?: "tugas",
-                mime = pickedMime,
-            ).onSuccess { url ->
-                onSubmit(version, text.trim(), url)
-            }.onFailure {
-                fileError = it.message ?: "Gagal mengunggah berkas"
-            }
-            uploading = false
-        }
-    }
-    QBottomSheet(onClose = onClose) {
-        val cs = MaterialTheme.colorScheme
+    QBottomSheet(onClose = { if (!sending) onClose() }) {
         BelajarSheetHeader(
             icon = Lucide.NotebookPen,
-            kicker = "Pertemuan ${assignment.meeting} · tenggat ${assignment.due}",
+            kicker = if (assignment.meeting > 0) "Pertemuan ${assignment.meeting}" else "Tugas",
             title = assignment.title,
-            badge = when {
-                assignment.score != null -> {
-                    { StatusPill("Dinilai ${fmtScore(assignment.score)}", Tone.POSITIVE) }
+            badge = {
+                if (assignment.score != null) {
+                    StatusPill("Dinilai ${fmtScore(assignment.score)}", Tone.POSITIVE)
+                } else {
+                    StatusPill("Belum dinilai", Tone.NEUTRAL)
                 }
-                already -> {
-                    { StatusPill("Terkumpul", Tone.NEUTRAL) }
-                }
-                else -> null
             },
+            fallbackTitle = "Tugas",
         )
+
         Spacer(Modifier.height(16.dp))
-        Text(
-            assignment.instructions,
-            style = MaterialTheme.typography.bodyMedium,
-            color = cs.onSurface,
-        )
-        if (assignment.links.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text("Tautan tugas", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            assignment.links.forEachIndexed { index, link ->
-                if (index > 0) Spacer(Modifier.height(8.dp))
-                QCard(padding = 14) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Tautan ${index + 1}", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                link,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = cs.onSurface,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        TextAction("Buka", onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-                            }.onFailure {
-                                Toast.makeText(context, "Tidak ada aplikasi pembuka", Toast.LENGTH_SHORT).show()
-                            }
-                        })
-                    }
-                }
+        QCard(padding = 14) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tenggat", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(assignment.due.ifBlank { "—" }, fontFamily = GeistMono, fontSize = 14.sp, color = cs.onSurface)
             }
         }
-        Spacer(Modifier.height(16.dp))
-        if (already) {
-            QCard(padding = 14) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TintedIconBox(Lucide.NotebookPen)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "Versi terakhir tersimpan",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = cs.onSurface,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            if (assignment.score != null) "Sudah dinilai Pementor" else "Menunggu penilaian Pementor",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = cs.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            if (assignment.feedback != null) {
-                Spacer(Modifier.height(12.dp))
-                QCard(padding = 14) {
-                    Text("Catatan Pementor", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
-                    Text(assignment.feedback, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
-                }
-            }
-            if (assignment.fileUrl != null) {
-                Spacer(Modifier.height(12.dp))
-                QCard(padding = 14) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Berkas terkumpul", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                assignment.fileUrl.substringAfterLast('/'),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = cs.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        TextAction("Buka", onClick = {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(assignment.fileUrl)))
-                            }.onFailure {
-                                Toast.makeText(context, "Tidak ada aplikasi pembuka", Toast.LENGTH_SHORT).show()
-                            }
-                        })
-                    }
-                }
-            }
-            if (assignment.version > 0 || localVersion != null) {
-                Spacer(Modifier.height(16.dp))
-                Text("Riwayat versi", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                QCard(padding = 14) {
-                    val current = localVersion ?: assignment.version
-                    VersionRow(
-                        "v$current",
-                        if (assignment.score != null) "Terkumpul · dinilai ${fmtScore(assignment.score)}" else "Terkumpul · menunggu penilaian",
-                        isCurrent = true,
-                    )
-                    if (current > 1) {
-                        Spacer(Modifier.height(8.dp))
-                        DividerLine()
-                        Spacer(Modifier.height(8.dp))
-                        VersionRow("v${current - 1}", "Versi sebelumnya · sudah diganti", isCurrent = false)
-                    }
-                }
-            }
-        }
-        if (!already || canResubmit) {
+
+        if (assignment.instructions.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
-            Text(
-                if (canResubmit) "Kirim ulang rangkuman" else "Rangkuman",
-                style = MaterialTheme.typography.labelMedium,
-                color = cs.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            AssignmentEditor(text) { text = it }
+            Text("Instruksi", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.size} kata",
-                fontFamily = GeistMono,
-                fontSize = 11.sp,
-                color = cs.onSurfaceVariant,
+                assignment.instructions,
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurface,
             )
-
+        } else {
             Spacer(Modifier.height(14.dp))
-            Text("Lampiran berkas (opsional)", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, cs.outline, RoundedCornerShape(6.dp))
-                    .clickable(enabled = !uploading) {
-                        fileError = null
-                        picker.launch(
-                            arrayOf(
-                                "application/pdf",
-                                "application/msword",
-                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                                "application/vnd.ms-powerpoint",
-                                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                            ),
-                        )
-                    }
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            EmptyInfo("Instruksi belum diisi oleh Pementor.")
+        }
+
+        if (!assignment.feedback.isNullOrBlank()) {
+            Spacer(Modifier.height(16.dp))
+            QCard(padding = 14) {
+                Text("Catatan Pementor", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Text(assignment.feedback, style = MaterialTheme.typography.bodyMedium, color = cs.onSurface)
+            }
+        }
+
+        if (assignment.links.isNotEmpty()) {
+            Spacer(Modifier.height(18.dp))
+            PrimaryButton(
+                if (assignment.links.size > 1) "Buka tautan utama" else "Buka tautan tugas",
+                onClick = { onOpenLink(assignment.links.first()) },
+            )
+            assignment.links.drop(1).forEachIndexed { i, link ->
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("Tautan ${i + 2}", onClick = { onOpenLink(link) })
+            }
+        } else {
+            Spacer(Modifier.height(14.dp))
+            EmptyInfo("Tautan tugas belum dilampirkan oleh Pementor.")
+        }
+
+        Spacer(Modifier.height(18.dp))
+        Text("Kumpulkan tugas", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        if (assignment.submitted && !openSubmit) {
+            Text(
+                assignment.submissionNote?.takeIf { it.isNotBlank() } ?: "Terkirim tanpa komentar",
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (assignment.submissionNote.isNullOrBlank()) cs.onSurfaceVariant else cs.onSurface,
+            )
+            val submittedWhen = assignment.submittedAt?.takeIf { it.isNotBlank() }
+            val oldFile = !assignment.submissionFileUrl.isNullOrBlank()
+            if (submittedWhen != null || oldFile) {
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    pickedName ?: "Pilih berkas Word, PDF, atau PPT",
+                    listOfNotNull(
+                        submittedWhen?.let { "Dikirim $it" },
+                        if (oldFile) "Ada berkas lampiran" else null,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!assignment.submissionFileUrl.isNullOrBlank()) {
+                    TextAction("Buka berkas", onClick = { onOpenLink(assignment.submissionFileUrl) })
+                    Spacer(Modifier.width(12.dp))
+                }
+                TextAction("Ubah", onClick = { openSubmit = true })
+            }
+        } else if (openSubmit) {
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 6,
+                enabled = !sending,
+                placeholder = { Text("Komentar untuk Pementor (opsional)") },
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Upload, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    fileName ?: assignment.submissionFileUrl?.substringAfterLast('/') ?: "Tanpa berkas",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = if (pickedName != null) cs.onSurface else cs.onSurfaceVariant,
+                    color = if (fileName != null || !assignment.submissionFileUrl.isNullOrBlank()) cs.onSurface else cs.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (pickedName != null) {
-                    TextAction("Hapus", onClick = { pickedBytes = null; pickedName = null })
-                } else {
-                    Text("Pilih", style = MaterialTheme.typography.labelMedium, color = cs.primary)
-                }
+                TextAction(if (fileName == null) "Pilih berkas" else "Ganti", onClick = { if (!sending) pickFile.launch(arrayOf("*/*")) })
             }
-            if (fileError != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(fileError!!, style = MaterialTheme.typography.bodySmall, color = cs.error)
+            error?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, color = cs.error)
             }
+            Spacer(Modifier.height(12.dp))
+            PrimaryButton(
+                if (sending) "Mengirim…" else "Kirim ke Pementor",
+                enabled = !sending && (note.isNotBlank() || fileBytes != null || !assignment.submissionFileUrl.isNullOrBlank()),
+                onClick = {
+                    val profile = Live.profile
+                    val assignmentId = assignment.id.toLongOrNull()
+                    if (profile == null || assignmentId == null) {
+                        error = "Data tugas tidak lengkap."
+                    } else if (note.isBlank() && fileBytes == null && assignment.submissionFileUrl.isNullOrBlank()) {
+                        error = "Isi komentar atau pilih berkas."
+                    } else {
+                        sending = true
+                        error = null
+                        scope.launch {
+                            runCatching {
+                                var url = assignment.submissionFileUrl
+                                val bytes = fileBytes
+                                if (bytes != null) {
+                                    url = RepoWrite.uploadSubmissionFile(
+                                        studentId = profile.id,
+                                        assignmentId = assignmentId,
+                                        bytes = bytes,
+                                        fileName = fileName ?: "berkas-tugas",
+                                        mime = fileMime,
+                                    ).getOrThrow()
+                                }
+                                RepoWrite.saveSubmission(assignmentId, note, url).getOrThrow()
+                                url
+                            }.onSuccess { savedUrl ->
+                                Live.assignments = Live.assignments.map {
+                                    if (it.id == assignment.id) it.withSubmission(note.trim().ifBlank { null }, savedUrl ?: it.submissionFileUrl, null) else it
+                                }
+                                sending = false
+                                openSubmit = false
+                                fileBytes = null
+                                fileName = null
+                                onClose()
+                                Live.profile?.let { p -> scope.launch { Sync.refresh(p) } }
+                                Toast.makeText(context, "Tugas terkirim ke Pementor", Toast.LENGTH_SHORT).show()
+                            }.onFailure { e ->
+                                sending = false
+                                error = e.friendlyMessage("Gagal mengirim tugas. Silakan coba lagi.")
+                            }
+                        }
+                    }
+                },
+            )
+            if (assignment.submitted) {
+                Spacer(Modifier.height(4.dp))
+                TextAction("Batal", onClick = { if (!sending) { openSubmit = false; error = null } }, color = cs.onSurfaceVariant)
+            }
+        } else {
+            PrimaryButton("Kirim komentar / berkas", onClick = { openSubmit = true })
         }
+
         Spacer(Modifier.height(18.dp))
-        when {
-            canResubmit -> {
-                PrimaryButton(
-                    if (uploading) "Mengunggah…" else "Kirim ulang",
-                    onClick = { if (!uploading) submit((localVersion ?: assignment.version) + 1) },
-                    enabled = !uploading && (text.trim().isNotEmpty() || pickedBytes != null),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Resubmit diperbolehkan sebelum tenggat ${assignment.due}. Versi lama diarsipkan sebagai riwayat.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-            }
-            already -> SecondaryButton("Tutup", onClick = onClose)
-            else -> {
-                PrimaryButton(
-                    if (uploading) "Mengunggah…" else "Kumpulkan",
-                    onClick = { if (!uploading) submit((localVersion ?: 0) + 1) },
-                    enabled = !uploading && (text.trim().isNotEmpty() || pickedBytes != null),
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Terkumpul sebelum ${assignment.due}. Resubmit diperbolehkan selama belum dinilai.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                )
-            }
-        }
+        SecondaryButton("Tutup", onClick = { if (!sending) onClose() })
     }
 }
 
 @Composable
-private fun AssignmentEditor(text: String, onChange: (String) -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 132.dp)
-            .background(cs.surface, MaterialTheme.shapes.medium)
-            .border(1.dp, cs.outline, MaterialTheme.shapes.medium)
-            .padding(14.dp),
-    ) {
-        if (text.isEmpty()) {
-            Text("Tulis rangkuman 300–500 kata, atau tempel tautan berkas.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
-        }
-        BasicTextField(
-            value = text,
-            onValueChange = onChange,
-            textStyle = TextStyle(fontFamily = Geist, fontSize = 14.sp, lineHeight = 21.sp, color = cs.onSurface),
-            cursorBrush = SolidColor(cs.primary),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
-
-@Composable
-private fun VersionRow(version: String, note: String, isCurrent: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(version, fontFamily = GeistMono, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(36.dp))
-        Text(note, fontSize = 12.sp, color = if (isCurrent) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        StatusPill(if (isCurrent) "Aktif" else "Arsip", if (isCurrent) Tone.POSITIVE else Tone.NEUTRAL)
-    }
-}
-
-@Composable
-private fun QuizDialog(
+private fun KuisDetailSheet(
     quiz: Quiz,
     onClose: () -> Unit,
-    onFinish: (Double, Int, List<Int>) -> Unit,
+    onOpenLink: (String) -> Unit,
 ) {
-    if (quiz.questions.isEmpty()) {
-        Sheet(onClose = onClose) {
-            Text("Kuis latihan", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Text(quiz.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "Soal untuk kuis ini belum tersedia. Hubungi Pementor untuk menambahkan soal ke Bank Soal lalu publikasikan ulang kuis.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(20.dp))
-            SecondaryButton("Tutup", onClick = onClose)
-        }
-        return
-    }
-
-    var index by remember { mutableStateOf(0) }
-    var answers by remember { mutableStateOf(List(quiz.questions.size) { -1 }) }
-    var finished by remember { mutableStateOf(false) }
-
-    val correct = answers.filterIndexed { i, a -> a == quiz.questions[i].correct }.size
-    val score = correct * 100.0 / quiz.questions.size
-
-    Sheet(onClose = onClose) {
-        if (finished) {
-            Text("Kuis selesai", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(fmtScore(score), fontFamily = GeistMono, fontSize = 40.sp, lineHeight = 44.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                Text("  dari 100", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-            }
-            Spacer(Modifier.height(6.dp))
-            Text("Benar $correct dari ${quiz.questions.size} soal", fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Nilai otomatis tersimpan ke List Pementoring. Kesempatan pengerjaan sudah habis.",
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(20.dp))
-            PrimaryButton("Simpan & tutup", onClick = { onFinish(score, correct, answers) })
-        } else {
-            val q = quiz.questions[index]
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${index + 1} dari ${quiz.questions.size}", fontFamily = GeistMono, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("${quiz.durationMin} menit", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.height(10.dp))
-            Text(q.text, fontSize = 20.sp, lineHeight = 28.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(18.dp))
-            q.options.forEachIndexed { optionIndex, option ->
-                val cs = MaterialTheme.colorScheme
-                val selected = answers[index] == optionIndex
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .background(if (selected) cs.primaryContainer else cs.surface, MaterialTheme.shapes.medium)
-                        .border(if (selected) 1.5.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, MaterialTheme.shapes.medium)
-                        .clickable {
-                            answers = answers.toMutableList().also { it[index] = optionIndex }
-                        }
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ('A' + optionIndex).toString(),
-                        fontFamily = GeistMono,
-                        fontSize = 12.sp,
-                        color = if (selected) cs.primary else cs.onSurfaceVariant,
-                        modifier = Modifier.width(24.dp),
-                    )
-                    Text(
-                        option,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (selected) cs.onPrimaryContainer else cs.onSurface,
-                    )
+    val cs = MaterialTheme.colorScheme
+    QBottomSheet(onClose = onClose) {
+        BelajarSheetHeader(
+            icon = Lucide.ListChecks,
+            kicker = "Kuis · Google Form",
+            title = quiz.title,
+            badge = {
+                if (quiz.score != null) {
+                    StatusPill("Nilai ${fmtScore(quiz.score)}", Tone.POSITIVE)
+                } else {
+                    StatusPill("Belum dinilai", Tone.NEUTRAL)
                 }
+            },
+            fallbackTitle = "Kuis",
+        )
+
+        Spacer(Modifier.height(16.dp))
+        QCard(padding = 14) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tenggat", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(quiz.due.ifBlank { "—" }, fontFamily = GeistMono, fontSize = 14.sp, color = cs.onSurface)
             }
-            Spacer(Modifier.height(10.dp))
-            PrimaryButton(
-                if (index == quiz.questions.lastIndex) "Selesai" else "Lanjut",
-                onClick = {
-                    if (index == quiz.questions.lastIndex) finished = true else index += 1
-                },
-                enabled = answers[index] >= 0,
-            )
         }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Kerjakan kuis ini lewat Google Form, lalu Pementor akan mengisi nilaimu.",
+            style = MaterialTheme.typography.bodySmall,
+            color = cs.onSurfaceVariant,
+        )
+
+        if (quiz.link.isNotBlank()) {
+            Spacer(Modifier.height(14.dp))
+            PrimaryButton("Buka Google Form", onClick = { onOpenLink(quiz.link) })
+        } else {
+            Spacer(Modifier.height(14.dp))
+            EmptyInfo("Tautan kuis belum dilampirkan oleh Pementor.")
+        }
+
+        Spacer(Modifier.height(18.dp))
+        SecondaryButton("Tutup", onClick = onClose)
+    }
+}
+
+@Composable
+private fun EmptyInfo(text: String) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(cs.surfaceVariant)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Lucide.Inbox, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
     }
 }
 

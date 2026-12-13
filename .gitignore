@@ -4,6 +4,8 @@
 .kotlin/
 /local.properties
 /.idea/
+gradle/.idea/
+/idea/
 .DS_Store
 /build
 /captures

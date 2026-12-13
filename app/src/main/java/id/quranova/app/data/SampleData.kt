@@ -64,8 +64,7 @@ object Live {
     var materials by mutableStateOf<List<Material>>(emptyList())
     var assignments by mutableStateOf<List<Assignment>>(emptyList())
     var quizzes by mutableStateOf<List<Quiz>>(emptyList())
-    var bookings by mutableStateOf<List<Booking>>(emptyList())
-    var questionBank by mutableStateOf<List<QuestionItem>>(emptyList())
+    var relations by mutableStateOf<List<MentoringRelation>>(emptyList())
     var whitelist by mutableStateOf<List<WhitelistEntry>>(emptyList())
     var surahs by mutableStateOf<List<Surah>>(emptyList())
 
@@ -82,6 +81,8 @@ object Live {
     var approvedGrades by mutableStateOf<Set<Long>>(emptySet())
     /** studentId -> rincian nilai akhir yang disahkan Dosen Pengampu. */
     var approvedGradeDetails by mutableStateOf<Map<Long, ApprovedGrade>>(emptyMap())
+    /** studentId -> nama Pementor yang mengisi nilai mentoring. */
+    var mentorScoreAuthors by mutableStateOf<Map<Long, String>>(emptyMap())
     /** "$sessionId:$studentId" -> (AttendanceKind, notes) untuk memuat ulang presensi tersimpan. */
     var savedAttendance by mutableStateOf<Map<String, Pair<AttendanceKind, String?>>>(emptyMap())
 
@@ -94,14 +95,18 @@ object Live {
     var mahasiswa by mutableStateOf(emptyUser(Role.MAHASISWA))
     var demoStudent by mutableStateOf(EmptyStudent)
 
-    val slots = mutableStateListOf<Slot>()
+    val offerings = mutableStateListOf<Offering>()
+    var term by mutableStateOf<Term?>(null)
     val availability = mutableStateListOf<Availability>()
 
     var myGroupId by mutableStateOf<Long?>(null)
     var myGroupName by mutableStateOf("")
     var myGender by mutableStateOf<Gender?>(null)
     var pendingSetoran by mutableStateOf<List<PendingSetoran>>(emptyList())
-    var pendingSubmissions by mutableStateOf<List<PendingSubmission>>(emptyList())
+    /** Nilai tugas & kuis yang sudah diisi Pementor (semua mahasiswa kelompok). */
+    var taskGrades by mutableStateOf<List<TaskGrade>>(emptyList())
+    /** studentId -> nama Pementor yang mengisi nilai tugas/kuis. */
+    var gradedBy by mutableStateOf<Map<Long, String>>(emptyMap())
     /** Hafalan nyata per mahasiswa (kunci: student id), dipakai Pementor & Dosen. */
     var memorizationsByStudent by mutableStateOf<Map<Long, List<Memorization>>>(emptyMap())
     /** Ringkasan aktivitas per kelompok untuk tab Monitoring Dosen/Pementor. */
@@ -193,8 +198,9 @@ object Live {
         materials = emptyList()
         assignments = emptyList()
         quizzes = emptyList()
-        bookings = emptyList()
-        questionBank = emptyList()
+        relations = emptyList()
+        offerings.clear()
+        term = null
         whitelist = emptyList()
         surahs = emptyList()
         accounts = emptyList()
@@ -204,6 +210,7 @@ object Live {
         weightSiakad = 20
         approvedGrades = emptySet()
         approvedGradeDetails = emptyMap()
+        mentorScoreAuthors = emptyMap()
         savedAttendance = emptyMap()
         mentorAkhwat = emptyUser(Role.PEMENTOR, Gender.AKHWAT)
         mentorIkhwan = emptyUser(Role.PEMENTOR, Gender.IKHWAN)
@@ -213,13 +220,13 @@ object Live {
         pjIkhwan = emptyUser(Role.PJ, Gender.IKHWAN)
         mahasiswa = emptyUser(Role.MAHASISWA)
         demoStudent = EmptyStudent
-        slots.clear()
         availability.clear()
         myGroupId = null
         myGroupName = ""
         myGender = null
         pendingSetoran = emptyList()
-        pendingSubmissions = emptyList()
+        taskGrades = emptyList()
+        gradedBy = emptyMap()
         groupMonitors = emptyList()
         profile = null
         roleChange = null
@@ -243,8 +250,7 @@ object Sample {
     val materials get() = Live.materials
     val assignments get() = Live.assignments
     val quizzes get() = Live.quizzes
-    val bookings get() = Live.bookings
-    val questionBank get() = Live.questionBank
+    val relations get() = Live.relations
     val whitelist get() = Live.whitelist
     val surahs get() = Live.surahs
     val accounts get() = Live.accounts
@@ -254,16 +260,19 @@ object Sample {
     val weightSiakad get() = Live.weightSiakad
     val approvedGrades get() = Live.approvedGrades
     val approvedGradeDetails get() = Live.approvedGradeDetails
+    val mentorScoreAuthors get() = Live.mentorScoreAuthors
     val savedAttendance get() = Live.savedAttendance
     val usersForAdmin: List<User>
         get() = Live.accounts.filter { it.role != Role.MAHASISWA }
-    val slots get() = Live.slots
+    val offerings get() = Live.offerings
+    val term get() = Live.term
     val availability get() = Live.availability
     val myGroupId get() = Live.myGroupId
     val myGroupName get() = Live.myGroupName
     val myGender get() = Live.myGender
     val pendingSetoran get() = Live.pendingSetoran
-    val pendingSubmissions get() = Live.pendingSubmissions
+    val taskGrades get() = Live.taskGrades
+    val gradedBy get() = Live.gradedBy
     val memorizationsByStudent get() = Live.memorizationsByStudent
     val groupMonitors get() = Live.groupMonitors
     val mentorAkhwat get() = Live.mentorAkhwat
@@ -274,9 +283,6 @@ object Sample {
     val pjIkhwan get() = Live.pjIkhwan
     val mahasiswa get() = Live.mahasiswa
     val demoStudent get() = Live.demoStudent
-    val questionTopics get() = Live.questionBank.groupBy { it.topic }
-        .map { it.key to it.value.size }
-        .sortedByDescending { it.second }
 
     fun userFor(role: Role): User = Live.userFor(role)
 

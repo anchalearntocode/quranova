@@ -338,14 +338,6 @@ fun MentorMonitoringScreen(groupName: String) {
 
     PageHead("Monitoring kelompok", groupName)
     if (mine == null) {
-        Text(
-            "Tab monitoring terbuka setelah PJ memilih Pementor untuk kelompokmu. Minta PJ memesan slot jadwal lewat War Booking.",
-            fontSize = 13.sp,
-            lineHeight = 19.sp,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Spacer(Modifier.height(14.dp))
         QCard {
             Text("Belum ada kelompok yang ditetapkan untukmu.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

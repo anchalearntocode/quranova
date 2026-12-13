@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +68,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.Lucide
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.quranova.app.data.Assignment
@@ -62,7 +78,6 @@ import id.quranova.app.data.Material
 import id.quranova.app.data.Memorization
 import id.quranova.app.data.MemorizationStatus
 import id.quranova.app.data.PendingSetoran
-import id.quranova.app.data.PendingSubmission
 import id.quranova.app.data.Progress
 import id.quranova.app.data.Repo
 import id.quranova.app.data.RepoWrite
@@ -503,7 +518,7 @@ private fun SurahSheet(
 }
 
 @Composable
-fun MentorForumScreen(groupName: String) {
+fun MentorForumScreen(groupName: String, onOpenTasks: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var openUpload by remember { mutableStateOf(false) }
@@ -518,8 +533,6 @@ fun MentorForumScreen(groupName: String) {
     var editPickedName by remember { mutableStateOf<String?>(null) }
     var editPickedBytes by remember { mutableStateOf<ByteArray?>(null) }
     var editPickedMime by remember { mutableStateOf("application/octet-stream") }
-    var gradeTarget by remember { mutableStateOf<PendingSubmission?>(null) }
-    var gradeBusy by remember { mutableStateOf(false) }
     var editBusy by remember { mutableStateOf(false) }
     var editError by remember { mutableStateOf<String?>(null) }
     var deleteTarget by remember { mutableStateOf<Material?>(null) }
@@ -558,6 +571,7 @@ fun MentorForumScreen(groupName: String) {
     val groupId = remember(groupName) {
         Live.groups.firstOrNull { it.name == groupName }?.id?.toLongOrNull()
     }
+    val groupStudents = remember(groupName) { Sample.students.filter { it.group == groupName } }
 
     PageHead("Forum", "$groupName · ${Sample.materials.size} materi")
 
@@ -603,68 +617,40 @@ fun MentorForumScreen(groupName: String) {
     Text("Materi dibagikan ke forum kelas setelah diunggah Pementor.", fontSize = 11.sp, lineHeight = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
 
     Spacer(Modifier.height(18.dp))
-    SectionHead("Menunggu penilaian tugas")
-    val pendingSubs = Sample.pendingSubmissions
-    if (pendingSubs.isEmpty()) {
-        EmptyFrame("Tidak ada kiriman tugas yang menunggu penilaian.")
+    SectionHead("Tugas & kuis kelompok", action = "Kelola", onAction = onOpenTasks)
+    if (Sample.assignments.isEmpty() && Sample.quizzes.isEmpty()) {
+        EmptyFrame("Belum ada tugas atau kuis. Buat lewat menu Tugas & kuis.")
     } else {
         QCard(padding = 0) {
             Column {
-                pendingSubs.forEachIndexed { index, s ->
+                val taskRows = Sample.assignments.take(3).map {
+                    Triple("Tugas", it.title, "${it.done}/${groupStudents.size} dinilai · ${it.due}")
+                }
+                val quizRows = Sample.quizzes.take(3).map {
+                    val graded = Sample.taskGrades.count { g -> g.kind == "QUIZ" && g.taskId == it.id.toLongOrNull() }
+                    Triple("Kuis", it.title, "$graded/${groupStudents.size} dinilai · ${it.due}")
+                }
+                (taskRows + quizRows).forEachIndexed { index, row ->
                     if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text(s.studentName, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(row.second, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(2.dp))
-                            Text(
-                                "${s.assignmentTitle} · v${s.version} · ${s.submittedAt}",
-                                fontSize = 11.sp,
-                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Text("${row.first} · ${row.third}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        TextAction("Beri nilai", onClick = { gradeTarget = s })
                     }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Nilai tugas yang disimpan Pementor langsung muncul di layar mahasiswa dan rekap nilai Dosen.",
+            "Nilai tugas & kuis diisi Pementor dan langsung tampil di layar mahasiswa serta rekap nilai Dosen.",
             fontSize = 11.sp,
             lineHeight = 16.sp,
-            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    gradeTarget?.let { sub ->
-        GradeSubmissionDialog(
-            item = sub,
-            busy = gradeBusy,
-            onClose = { if (!gradeBusy) gradeTarget = null },
-            onSave = { score, feedback ->
-                val profile = Live.profile
-                if (profile == null) {
-                    Toast.makeText(context, "Masuk sebagai Pementor untuk menilai", Toast.LENGTH_LONG).show()
-                } else if (!gradeBusy) {
-                    gradeBusy = true
-                    scope.launch {
-                        RepoWrite.gradeSubmission(sub.id, score, feedback, profile.id)
-                            .onSuccess {
-                                Sync.refresh(profile)
-                                gradeTarget = null
-                            }
-                            .onFailure {
-                                Toast.makeText(context, it.message ?: "Gagal menyimpan nilai", Toast.LENGTH_LONG).show()
-                            }
-                        gradeBusy = false
-                    }
-                }
-            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 
@@ -999,37 +985,113 @@ fun dueIsoFrom(text: String): String {
     }
 }
 
+/** Pilih tanggal tenggat lewat kalender (tidak diketik manual). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ActiveTaskCard(task: Assignment, totalStudents: Int) {
+fun DueDateField(
+    label: String,
+    date: LocalDate?,
+    onPick: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
+    val locale = Locale.forLanguageTag("id-ID")
+    val fmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy", locale) }
+    Column(modifier) {
+        Text(label, fontSize = 12.sp, color = cs.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .border(1.dp, cs.outline, RoundedCornerShape(8.dp))
+                .clickable { open = true }
+                .padding(horizontal = 12.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lucide.CalendarClock, contentDescription = null, tint = cs.primary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                date?.format(fmt) ?: "Pilih tanggal",
+                fontSize = 14.sp,
+                color = if (date != null) cs.onSurface else cs.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text("Pilih", fontSize = 12.sp, color = cs.primary)
+        }
+    }
+    if (open) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = (date ?: LocalDate.now())
+                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { open = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { ms ->
+                        onPick(Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate())
+                    }
+                    open = false
+                }) { Text("Pilih") }
+            },
+            dismissButton = { TextButton(onClick = { open = false }) { Text("Batal") } },
+        ) {
+            DatePicker(state = pickerState, showModeToggle = false)
+        }
+    }
+}
+
+/** Tenggat disimpan sebagai akhir hari (23.59) waktu perangkat. */
+fun dueIsoFrom(date: LocalDate): String =
+    date.atTime(23, 59).atZone(ZoneId.systemDefault()).toOffsetDateTime().toString()
+
+@Composable
+fun ActiveTaskCard(task: Assignment, totalStudents: Int, onEdit: () -> Unit = {}) {
+    val cs = MaterialTheme.colorScheme
+    val complete = totalStudents > 0 && task.done >= totalStudents
     QCard(modifier = Modifier.padding(bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Pertemuan ${task.meeting}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            StatusPill("Baru", Tone.DATA)
+            Text("Tugas", fontSize = 11.sp, color = cs.onSurfaceVariant, modifier = Modifier.weight(1f))
+            StatusPill(if (complete) "Lengkap" else "Aktif", if (complete) Tone.POSITIVE else Tone.DATA)
         }
         Spacer(Modifier.height(8.dp))
-        Text(task.title, fontSize = 16.sp, lineHeight = 21.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+        Text(task.title, fontSize = 16.sp, lineHeight = 21.sp, color = cs.onSurface)
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusPill("Tenggat ${task.due}", Tone.NEUTRAL)
+            if (task.links.isNotEmpty()) StatusPill("${task.links.size} tautan", Tone.NEUTRAL)
         }
-        Spacer(Modifier.height(10.dp))
-        Text(task.instructions, fontSize = 12.sp, lineHeight = 17.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        if (task.instructions.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(task.instructions, fontSize = 12.sp, lineHeight = 17.sp, color = cs.onSurfaceVariant)
+        }
         Spacer(Modifier.height(12.dp))
         ProgressTrack(
-            ratio = if (totalStudents == 0) 0f else task.collected.toFloat() / totalStudents,
-            left = "Terkumpul",
-            right = "${task.collected} dari $totalStudents",
+            ratio = if (totalStudents == 0) 0f else task.done.toFloat() / totalStudents,
+            left = "Sudah dinilai",
+            right = "${task.done} dari $totalStudents",
         )
+        Spacer(Modifier.height(8.dp))
+        TextAction("Ubah tugas", onClick = onEdit)
     }
 }
 
 @Composable
-fun CreateTaskDialog(onClose: () -> Unit, onSave: (Assignment) -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var meetingText by remember { mutableStateOf("8") }
-    var due by remember { mutableStateOf("") }
-    var instructions by remember { mutableStateOf("") }
-    var links by remember { mutableStateOf(listOf("")) }
+fun CreateTaskDialog(
+    initial: Assignment? = null,
+    onClose: () -> Unit,
+    onSave: (title: String, description: String, links: List<String>, due: LocalDate) -> Unit,
+) {
+    val locale = Locale.forLanguageTag("id-ID")
+    val fmt = remember { DateTimeFormatter.ofPattern("d MMM yyyy", locale) }
+    var title by remember { mutableStateOf(initial?.title.orEmpty()) }
+    var instructions by remember { mutableStateOf(initial?.instructions.orEmpty()) }
+    var links by remember { mutableStateOf(initial?.links.orEmpty().ifEmpty { listOf("") }) }
+    var due by remember {
+        mutableStateOf(initial?.due?.let { d -> runCatching { LocalDate.parse(d, fmt) }.getOrNull() })
+    }
 
     fun urlValid(url: String): Boolean {
         val trimmed = url.trim()
@@ -1046,19 +1108,17 @@ fun CreateTaskDialog(onClose: () -> Unit, onSave: (Assignment) -> Unit) {
                     .padding(18.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
-                Text("Buat tugas", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                Text(if (initial == null) "Buat tugas" else "Ubah tugas", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(4.dp))
-                Text("Tugas langsung tampil di Forum & tugas serta daftar tugas mahasiswa.", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Mahasiswa membuka tautan tugas dari aplikasi; nilai diisi Pementor.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 QFieldInline("Judul tugas", title) { title = it }
                 Spacer(Modifier.height(10.dp))
-                QFieldInline("Pertemuan", meetingText) { meetingText = it.filter { c -> c.isDigit() }.take(2) }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Tenggat", due) { due = it }
-                Spacer(Modifier.height(10.dp))
                 QFieldInline("Deskripsi", instructions) { instructions = it }
+                Spacer(Modifier.height(12.dp))
+                DueDateField(label = "Tenggat", date = due, onPick = { due = it })
                 Spacer(Modifier.height(14.dp))
-                Text("Tautan (opsional)", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Tautan tugas", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 links.forEachIndexed { index, link ->
                     if (index > 0) Spacer(Modifier.height(8.dp))
@@ -1074,7 +1134,7 @@ fun CreateTaskDialog(onClose: () -> Unit, onSave: (Assignment) -> Unit) {
                                 links = links.toMutableList().also { it.removeAt(index) }.ifEmpty { listOf("") }
                             },
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Hapus tautan", tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Rounded.Close, contentDescription = "Hapus tautan", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -1089,23 +1149,12 @@ fun CreateTaskDialog(onClose: () -> Unit, onSave: (Assignment) -> Unit) {
                 }
                 Spacer(Modifier.height(14.dp))
                 PrimaryButton(
-                    "Terbitkan tugas",
-                    onClick = {
-                        onSave(
-                            Assignment(
-                                id = "t-new-${System.currentTimeMillis()}",
-                                title = title.trim(),
-                                meeting = meetingText.toIntOrNull() ?: 8,
-                                due = due.trim().ifBlank { "30 Nov 2026, 23.59" },
-                                dueNote = "Baru",
-                                instructions = instructions.trim(),
-                                submitted = false,
-                                links = filledLinks,
-                            ),
-                        )
-                    },
-                    enabled = title.isNotBlank() && instructions.isNotBlank() && allLinksValid,
+                    if (initial == null) "Terbitkan tugas" else "Simpan perubahan",
+                    onClick = { due?.let { onSave(title.trim(), instructions.trim(), filledLinks, it) } },
+                    enabled = title.isNotBlank() && due != null && allLinksValid,
                 )
+                Spacer(Modifier.height(8.dp))
+                TextAction("Tutup", onClick = onClose)
             }
         }
     }
@@ -1145,47 +1194,37 @@ private fun NoteDialog(initial: String, onClose: () -> Unit, onSave: (String) ->
     }
 }
 
+/** Isi nilai satu tugas/kuis untuk seorang mahasiswa. */
 @Composable
-fun GradeSubmissionDialog(
-    item: PendingSubmission,
+fun TaskGradeDialog(
+    title: String,
+    studentName: String,
+    taskTitle: String,
+    initialScore: Double?,
+    initialFeedback: String?,
     busy: Boolean,
     onClose: () -> Unit,
     onSave: (Double, String?) -> Unit,
 ) {
-    val context = LocalContext.current
-    var score by remember { mutableStateOf("85") }
-    var feedback by remember { mutableStateOf("") }
+    var score by remember {
+        mutableStateOf(initialScore?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
+    }
+    var feedback by remember { mutableStateOf(initialFeedback.orEmpty()) }
     val value = score.toDoubleOrNull()
     Dialog(onDismissRequest = onClose) {
         Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(18.dp)) {
-                Text(item.studentName, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
+                Text(studentName, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(2.dp))
-                Text("${item.assignmentTitle} · versi ${item.version}", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$title · $taskTitle", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
-                if (!item.summary.isNullOrBlank()) {
-                    QCard(padding = 12) {
-                        Text(item.summary, fontSize = 13.sp, lineHeight = 19.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (item.fileUrl != null) {
-                    SecondaryButton("Buka berkas mahasiswa", onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.fileUrl)))
-                        }.onFailure {
-                            Toast.makeText(context, "Tidak ada aplikasi pembuka", Toast.LENGTH_SHORT).show()
-                        }
-                    })
-                    Spacer(Modifier.height(10.dp))
-                }
-                Text("Nilai tugas (0–100)", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Nilai (0-100)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(6.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.CenterStart,
                 ) {
@@ -1193,15 +1232,15 @@ fun GradeSubmissionDialog(
                         value = score,
                         onValueChange = { input -> score = input.filter { it.isDigit() }.take(3) },
                         singleLine = true,
-                        textStyle = TextStyle(fontFamily = GeistMono, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(androidx.compose.material3.MaterialTheme.colorScheme.primary),
+                        textStyle = TextStyle(fontFamily = GeistMono, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     )
                 }
                 Spacer(Modifier.height(10.dp))
                 QFieldInline("Catatan untuk mahasiswa (opsional)", feedback) { feedback = it }
                 Spacer(Modifier.height(14.dp))
                 PrimaryButton(
-                    if (busy) "Menyimpan…" else "Simpan nilai",
+                    if (busy) "Menyimpan..." else "Simpan nilai",
                     onClick = {
                         if (value != null) onSave(value.coerceIn(0.0, 100.0), feedback.trim().ifBlank { null })
                     },
@@ -1415,7 +1454,13 @@ private fun EditMaterialDialog(
 }
 
 @Composable
-private fun QFieldInline(label: String, value: String, onChange: (String) -> Unit) {
+fun QFieldInline(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    onChange: (String) -> Unit,
+) {
+    val focus = remember { FocusRequester() }
     Column(Modifier.fillMaxWidth()) {
         Text(label, fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
@@ -1424,6 +1469,7 @@ private fun QFieldInline(label: String, value: String, onChange: (String) -> Uni
                 .fillMaxWidth()
                 .height(46.dp)
                 .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
+                .clickable(indication = null, interactionSource = remember { MutableInteractionSource() }) { focus.requestFocus() }
                 .padding(horizontal = 10.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
@@ -1433,7 +1479,7 @@ private fun QFieldInline(label: String, value: String, onChange: (String) -> Uni
                 singleLine = true,
                 textStyle = TextStyle(fontFamily = Geist, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
     }

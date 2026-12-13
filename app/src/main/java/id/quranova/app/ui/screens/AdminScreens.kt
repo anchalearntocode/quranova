@@ -21,6 +21,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.composables.icons.lucide.BookOpen
@@ -66,6 +67,7 @@ import id.quranova.app.ui.components.PageHead
 import id.quranova.app.ui.components.PrimaryButton
 import id.quranova.app.ui.components.QCard
 import id.quranova.app.ui.components.QConfirmDialog
+import id.quranova.app.ui.components.QField
 import id.quranova.app.ui.components.QSearchField
 import id.quranova.app.ui.components.SecondaryButton
 import id.quranova.app.ui.components.SectionHead
@@ -75,6 +77,7 @@ import id.quranova.app.ui.theme.Geist
 import id.quranova.app.ui.theme.GeistMono
 import id.quranova.app.ui.theme.Q
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 @Composable
 fun AdminOverviewScreen(
@@ -92,6 +95,10 @@ fun AdminOverviewScreen(
     val surahCount = Sample.surahs.size.takeIf { it > 0 } ?: 25
     val weights = Sample.weights ?: Weights()
     val approvedCount = Sample.approvedGrades.size
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    var busy by remember { mutableStateOf(false) }
+    var termOpen by remember { mutableStateOf(false) }
 
     Spacer(Modifier.height(6.dp))
     QHeroCard(
@@ -114,6 +121,23 @@ fun AdminOverviewScreen(
         AdminRow("Surah wajib", "$surahCount surah")
     }
 
+    SectionHead("Semester mentoring")
+    QCard {
+        AdminRow("Semester aktif", Sample.term?.name ?: "Belum diatur")
+        AdminRow("Berakhir", Sample.term?.endDate ?: "-")
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Relasi kelas-Pementor berakhir otomatis pada tanggal ini. Membuka semester baru menutup relasi dan tawaran jadwal lama.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        SecondaryButton(
+            if (busy) "Memproses..." else "Buka semester baru",
+            onClick = { if (!busy) termOpen = true },
+        )
+    }
+
     SectionHead("Master data")
     QCard(padding = 0) {
         Column {
@@ -126,6 +150,76 @@ fun AdminOverviewScreen(
             MasterRow("Bobot penilaian", "v${Sample.weightVersion} · total ${weights.total}%", Lucide.SlidersHorizontal, onClick = onOpenBobot)
             Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
             MasterRow("Surah wajib", "$surahCount surah · 90–114", Lucide.BookOpen, onClick = onOpenSurah)
+        }
+    }
+
+    if (termOpen) {
+        NewTermDialog(
+            onClose = { if (!busy) termOpen = false },
+            onSave = { name, start, end ->
+                val p = Live.profile
+                if (p == null) {
+                    Toast.makeText(context, "Sesi admin tidak ditemukan", Toast.LENGTH_LONG).show()
+                } else if (!busy) {
+                    busy = true
+                    scope.launch {
+                        RepoWrite.saveTerm(name, start, end)
+                            .onSuccess {
+                                Toast.makeText(context, "Semester baru aktif. Tawaran jadwal lama ditutup.", Toast.LENGTH_LONG).show()
+                                Sync.refresh(p)
+                            }
+                            .onFailure {
+                                Toast.makeText(context, it.message ?: "Gagal membuka semester", Toast.LENGTH_LONG).show()
+                            }
+                        busy = false
+                        termOpen = false
+                    }
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun NewTermDialog(
+    onClose: () -> Unit,
+    onSave: (String, String, String) -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    var name by remember { mutableStateOf("") }
+    var start by remember { mutableStateOf(LocalDate.now().toString()) }
+    var end by remember { mutableStateOf(LocalDate.now().plusMonths(5).toString()) }
+    val startDate = runCatching { LocalDate.parse(start) }.getOrNull()
+    val endDate = runCatching { LocalDate.parse(end) }.getOrNull()
+    val valid = name.trim().length >= 3 && startDate != null && endDate != null && endDate.isAfter(startDate)
+
+    Dialog(onDismissRequest = onClose) {
+        Surface(color = cs.surface, shape = MaterialTheme.shapes.large) {
+            Column(Modifier.padding(20.dp)) {
+                Text("Buka semester baru", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Relasi Pementor dan tawaran jadwal semester lama ditutup. Pementor perlu menawarkan jadwal baru untuk semester ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(14.dp))
+                QField("Nama semester", name, { name = it }, "2026/2027 Genap")
+                Spacer(Modifier.height(10.dp))
+                QField("Mulai (YYYY-MM-DD)", start, { start = it }, "2027-02-01")
+                Spacer(Modifier.height(10.dp))
+                QField(
+                    "Selesai (YYYY-MM-DD)",
+                    end,
+                    { end = it },
+                    "2027-07-31",
+                    error = if (startDate != null && endDate != null && !endDate.isAfter(startDate)) "Tanggal selesai harus setelah mulai" else null,
+                )
+                Spacer(Modifier.height(16.dp))
+                PrimaryButton("Simpan semester", onClick = { onSave(name, start, end) }, enabled = valid)
+                Spacer(Modifier.height(8.dp))
+                SecondaryButton("Tutup", onClick = onClose)
+            }
         }
     }
 }

@@ -7,9 +7,6 @@ import io.github.jan.supabase.postgrest.rpc
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -24,16 +21,6 @@ private data class MaterialInsert(
     val title: String,
     @SerialName("content_text") val content: String?,
     @SerialName("file_storage_url") val fileUrl: String?,
-)
-
-@Serializable
-private data class SubmissionInsert(
-    @SerialName("assignment_id") val assignmentId: Long,
-    @SerialName("student_id") val studentId: Long,
-    @SerialName("version_no") val version: Int,
-    @SerialName("is_latest") val isLatest: Boolean = true,
-    @SerialName("summary_text") val summary: String?,
-    @SerialName("file_storage_url") val fileUrl: String? = null,
 )
 
 @Serializable
@@ -68,67 +55,11 @@ private data class HafalanVideoUpsert(
 )
 
 @Serializable
-private data class BookingInsert(
-    @SerialName("slot_id") val slotId: Long,
-    @SerialName("class_group_id") val groupId: Long,
-    @SerialName("booked_by_pj_id") val pjId: Long,
-    @SerialName("booking_status") val status: String = "ACTIVE",
-)
-
-@Serializable
-private data class SlotInsert(
-    @SerialName("mentor_id") val mentorId: Long,
-    @SerialName("slot_number") val slotNumber: Int,
-    val gender: String,
-    @SerialName("schedule_date") val date: String,
-    @SerialName("start_time") val start: String,
-    @SerialName("end_time") val end: String,
-    @SerialName("is_subuh_session") val subuh: Boolean,
-    val status: String = "AVAILABLE",
-)
-
-@Serializable
 private data class AvailabilityInsert(
     @SerialName("class_group_id") val groupId: Long,
     @SerialName("day_of_week") val day: Int,
     @SerialName("start_time") val start: String,
     @SerialName("end_time") val end: String,
-)
-
-@Serializable
-private data class AssignmentInsert(
-    @SerialName("class_group_id") val groupId: Long,
-    @SerialName("mentor_id") val mentorId: Long,
-    val title: String,
-    val instructions: String,
-    @SerialName("submission_type") val submissionType: String = "BOTH",
-    @SerialName("due_date") val dueDate: String,
-    val links: List<String> = emptyList(),
-)
-
-@Serializable
-private data class QuestionInsert(
-    @SerialName("created_by_user_id") val createdBy: Long,
-    @SerialName("topic_category") val topic: String,
-    @SerialName("question_text") val question: String,
-    @SerialName("option_a") val optionA: String,
-    @SerialName("option_b") val optionB: String,
-    @SerialName("option_c") val optionC: String,
-    @SerialName("option_d") val optionD: String,
-    @SerialName("correct_option") val correct: String,
-    @SerialName("is_active") val active: Boolean = true,
-)
-
-@Serializable
-private data class QuizInsert(
-    @SerialName("class_group_id") val groupId: Long,
-    @SerialName("created_by_user_id") val createdBy: Long,
-    val title: String,
-    val description: String? = null,
-    @SerialName("duration_minutes") val duration: Int,
-    @SerialName("start_time") val start: String,
-    @SerialName("end_time") val end: String,
-    @SerialName("is_published") val published: Boolean = true,
 )
 
 @Serializable
@@ -146,23 +77,6 @@ private data class MentorScoreUpsert(
     @SerialName("class_id") val classId: Long,
     @SerialName("class_group_id") val groupId: Long,
     @SerialName("mentor_progress_score") val mentorScore: Double,
-)
-
-@Serializable
-private data class QuizItemInsert(
-    @SerialName("quiz_id") val quizId: Long,
-    @SerialName("question_id") val questionId: Long,
-    @SerialName("order_no") val orderNo: Int,
-)
-
-@Serializable
-private data class QuizAttemptInsert(
-    @SerialName("quiz_id") val quizId: Long,
-    @SerialName("student_id") val studentId: Long,
-    @SerialName("answers_json") val answersJson: JsonArray,
-    @SerialName("correct_count") val correctCount: Int,
-    @SerialName("total_questions") val totalQuestions: Int,
-    @SerialName("auto_score") val autoScore: Double,
 )
 
 @Serializable
@@ -192,25 +106,6 @@ private data class UserIdRow(val id: Long)
 
 @Serializable
 private data class GroupGenderRow(val id: Long, val gender: String)
-
-@Serializable
-data class QuizSnapshotQuestion(
-    val t: String,
-    val o: List<String>,
-    val c: Int,
-)
-
-internal const val QUIZ_SNAPSHOT_PREFIX = "QSNAPSHOT:"
-private val snapshotJson = Json { ignoreUnknownKeys = true }
-
-internal fun decodeQuizSnapshot(description: String?): List<QuizQuestion> {
-    if (description == null || !description.startsWith(QUIZ_SNAPSHOT_PREFIX)) return emptyList()
-    return runCatching {
-        snapshotJson.decodeFromString<List<QuizSnapshotQuestion>>(
-            description.removePrefix(QUIZ_SNAPSHOT_PREFIX),
-        ).map { QuizQuestion(text = it.t, options = it.o, correct = it.c) }
-    }.getOrDefault(emptyList())
-}
 
 private fun safeName(fileName: String): String =
     fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60)
@@ -312,52 +207,6 @@ object RepoWrite {
         }
     }
 
-    suspend fun uploadAssignmentFile(
-        assignmentId: Long,
-        studentId: Long,
-        bytes: ByteArray,
-        fileName: String,
-        mime: String,
-    ): Result<String> = writeCatching {
-        val bucket = db().storage.from("submissions")
-        val path = "a$assignmentId/u$studentId-${System.currentTimeMillis()}-${safeName(fileName)}"
-        bucket.upload(path, bytes) {
-            upsert = true
-            contentType = mime.let { io.ktor.http.ContentType.parse(it) }
-        }
-        bucket.publicUrl(path)
-    }
-
-    suspend fun submitAssignment(
-        assignmentId: Long,
-        studentId: Long,
-        summary: String,
-        fileUrl: String? = null,
-    ): Result<Unit> = writeCatching {
-        val existing = db().from("assignment_submissions").select {
-            filter {
-                eq("assignment_id", assignmentId)
-                eq("student_id", studentId)
-            }
-        }.decodeList<SubmissionDto>()
-        val version = (existing.maxOfOrNull { it.version } ?: 0) + 1
-        db().from("assignment_submissions").update({ set("is_latest", false) }) {
-            filter {
-                eq("assignment_id", assignmentId)
-                eq("student_id", studentId)
-            }
-        }
-        db().from("assignment_submissions").insert(
-            SubmissionInsert(
-                assignmentId = assignmentId,
-                studentId = studentId,
-                version = version,
-                summary = summary.ifBlank { null },
-                fileUrl = fileUrl,
-            ),
-        )
-    }
-
     suspend fun gradeSubmission(
         submissionId: Long,
         score: Double,
@@ -374,8 +223,40 @@ object RepoWrite {
         }
     }
 
-    suspend fun saveAttendance(
-        sessionId: Long,
+    /** Unggah berkas hasil tugas (opsional) ke bucket submissions lalu kembalikan URL publiknya. */
+    suspend fun uploadSubmissionFile(
+        studentId: Long,
+        assignmentId: Long,
+        bytes: ByteArray,
+        fileName: String,
+        mime: String,
+    ): Result<String> = writeCatching {
+        val bucket = db().storage.from("submissions")
+        val path = "u$studentId/a$assignmentId-${System.currentTimeMillis()}-${safeName(fileName)}"
+        bucket.upload(path, bytes) {
+            upsert = true
+            contentType = mime.let { io.ktor.http.ContentType.parse(it) }
+        }
+        bucket.publicUrl(path)
+    }
+
+    /** Mahasiswa mengirim komentar dan/atau berkas hasil tugas; nilai tetap diisi Pementor. */
+    suspend fun saveSubmission(
+        assignmentId: Long,
+        summary: String,
+        fileUrl: String?,
+    ): Result<Unit> = writeCatching {
+        db().postgrest.rpc(
+            "student_save_submission",
+            buildJsonObject {
+                put("p_assignment_id", assignmentId)
+                put("p_summary", summary.trim())
+                put("p_file_url", fileUrl?.trim())
+            },
+        )
+    }
+
+    suspend fun saveAttendance(        sessionId: Long,
         studentId: Long,
         status: String,
         notes: String?,
@@ -499,52 +380,63 @@ object RepoWrite {
         db().storage.from("hafalan").delete(path)
     }
 
-    suspend fun bookSlot(slotId: Long, groupId: Long, pjId: Long): Result<Unit> = writeCatching {
-        db().from("war_bookings").insert(
-            BookingInsert(slotId = slotId, groupId = groupId, pjId = pjId),
+    suspend fun claimOffering(offeringId: Long, groupId: Long): Result<Long> = writeCatching {
+        db().postgrest.rpc(
+            "pj_claim_offering",
+            buildJsonObject {
+                put("p_offering_id", offeringId)
+                put("p_group_id", groupId)
+            },
+        ).decodeAs<Long>()
+    }
+
+    suspend fun releaseAssignment(assignmentId: Long, reason: String): Result<Unit> = writeCatching {
+        db().postgrest.rpc(
+            "release_mentoring_assignment",
+            buildJsonObject {
+                put("p_assignment_id", assignmentId)
+                put("p_reason", reason.trim())
+            },
         )
+        Unit
     }
 
-    suspend fun cancelBooking(bookingId: Long, reason: String?): Result<Unit> = writeCatching {
-        db().from("war_bookings").update({
-            set("booking_status", "CANCELLED")
-            set("cancelled_at", nowIso())
-            set("cancel_reason", reason)
-        }) {
-            filter { eq("id", bookingId) }
-        }
-    }
-
-    suspend fun addSlot(
-        mentorId: Long,
-        slotNumber: Int,
-        gender: String,
-        isoDate: String,
+    suspend fun saveOffering(
+        day: Int,
         start: String,
         end: String,
         subuh: Boolean,
-    ): Result<Unit> = writeCatching {
-        db().from("mentor_slots").insert(
-            SlotInsert(
-                mentorId = mentorId,
-                slotNumber = slotNumber,
-                gender = gender,
-                date = isoDate,
-                start = start,
-                end = end,
-                subuh = subuh,
-            ),
+        offeringId: Long? = null,
+    ): Result<Long> = writeCatching {
+        db().postgrest.rpc(
+            "mentor_save_offering",
+            buildJsonObject {
+                put("p_day", day)
+                put("p_start", start)
+                put("p_end", end)
+                put("p_subuh", subuh)
+                if (offeringId != null) put("p_id", offeringId)
+            },
+        ).decodeAs<Long>()
+    }
+
+    suspend fun withdrawOffering(offeringId: Long): Result<Unit> = writeCatching {
+        db().postgrest.rpc(
+            "mentor_withdraw_offering",
+            buildJsonObject { put("p_id", offeringId) },
         )
+        Unit
     }
 
-    suspend fun deleteSlot(slotId: Long): Result<Unit> = writeCatching {
-        db().from("mentor_slots").delete { filter { eq("id", slotId) } }
-    }
-
-    suspend fun setSlotStatus(slotId: Long, status: String): Result<Unit> = writeCatching {
-        db().from("mentor_slots").update({ set("status", status) }) {
-            filter { eq("id", slotId) }
-        }
+    suspend fun saveTerm(name: String, startIso: String, endIso: String): Result<Long> = writeCatching {
+        db().postgrest.rpc(
+            "admin_save_term",
+            buildJsonObject {
+                put("p_name", name.trim())
+                put("p_start", startIso)
+                put("p_end", endIso)
+            },
+        ).decodeAs<Long>()
     }
 
     suspend fun addAvailability(
@@ -878,117 +770,75 @@ object RepoWrite {
         ).decodeAs<Int>()
     }
 
-    // --- Aksi Pementor / Dosen: tugas, soal, kuis ---
+    // --- Aksi Pementor: tugas & kuis tautan berskor ---
 
-    suspend fun createAssignment(
+    /** Buat (atau perbarui bila [taskId] diisi) tugas tautan; mengembalikan id tugas. */
+    suspend fun saveTask(
         groupId: Long,
-        mentorId: Long,
         title: String,
-        instructions: String,
+        description: String,
+        links: List<String>,
         dueIso: String,
-        links: List<String> = emptyList(),
-    ): Result<Unit> = writeCatching {
+        taskId: Long? = null,
+    ): Result<Long> = runCatching {
         val cleanLinks = links
             .map { it.trim() }
             .filter { it.startsWith("http://") || it.startsWith("https://") }
-        db().from("assignments").insert(
-            AssignmentInsert(
-                groupId = groupId,
-                mentorId = mentorId,
-                title = title.trim(),
-                instructions = instructions.trim(),
-                dueDate = dueIso,
-                links = cleanLinks,
-            ),
-        )
-    }
+        db().postgrest.rpc(
+            "mentor_save_task",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_title", title.trim())
+                put("p_description", description.trim())
+                put("p_links", buildJsonArray { cleanLinks.forEach { add(JsonPrimitive(it)) } })
+                put("p_due_date", dueIso)
+                if (taskId != null) put("p_task_id", taskId)
+            },
+        ).decodeAs<Long>()
+    }.mapRpcError()
 
-    suspend fun createQuestion(
-        createdBy: Long,
-        topic: String,
-        question: String,
-        optionA: String,
-        optionB: String,
-        optionC: String,
-        optionD: String,
-        answer: String,
-    ): Result<Unit> = writeCatching {
-        db().from("question_bank").insert(
-            QuestionInsert(
-                createdBy = createdBy,
-                topic = topic,
-                question = question.trim(),
-                optionA = optionA.trim().ifBlank { "Opsi A" },
-                optionB = optionB.trim().ifBlank { "Opsi B" },
-                optionC = optionC.trim().ifBlank { "Opsi C" },
-                optionD = optionD.trim().ifBlank { "Opsi D" },
-                correct = answer,
-            ),
-        )
-    }
-
-    suspend fun createQuiz(
+    /** Buat (atau perbarui bila [quizId] diisi) kuis tautan (Google Form). */
+    suspend fun saveQuiz(
         groupId: Long,
-        createdBy: Long,
         title: String,
-        durationMin: Int,
-        startIso: String,
-        endIso: String,
-        questions: List<QuestionItem> = emptyList(),
-    ): Result<Unit> = writeCatching {
-        val activeQuestions = questions.filter { it.active }
-        val snapshot = if (activeQuestions.isNotEmpty()) {
-            QUIZ_SNAPSHOT_PREFIX + snapshotJson.encodeToString(
-                activeQuestions.map { q ->
-                    val opts = if (q.options.size == 4) q.options else listOf("Opsi A", "Opsi B", "Opsi C", "Opsi D")
-                    val idx = when (q.answer.uppercase()) {
-                        "B" -> 1
-                        "C" -> 2
-                        "D" -> 3
-                        else -> 0
-                    }
-                    QuizSnapshotQuestion(t = q.question, o = opts, c = idx)
-                },
-            )
-        } else null
-        val inserted = db().from("quizzes").insert(
-            QuizInsert(
-                groupId = groupId,
-                createdBy = createdBy,
-                title = title.trim(),
-                description = snapshot,
-                duration = durationMin,
-                start = startIso,
-                end = endIso,
-            ),
-        ) { select() }.decodeSingle<QuizDto>()
-        val items = activeQuestions.mapIndexedNotNull { idx, q ->
-            val qid = q.id ?: return@mapIndexedNotNull null
-            QuizItemInsert(quizId = inserted.id, questionId = qid, orderNo = idx + 1)
-        }
-        if (items.isNotEmpty()) {
-            runCatching { db().from("quiz_items").insert(items) }
-        }
-    }
+        description: String,
+        link: String,
+        dueIso: String,
+        quizId: Long? = null,
+    ): Result<Long> = runCatching {
+        db().postgrest.rpc(
+            "mentor_save_quiz",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_title", title.trim())
+                put("p_description", description.trim())
+                put("p_link", link.trim())
+                put("p_due_date", dueIso)
+                if (quizId != null) put("p_quiz_id", quizId)
+            },
+        ).decodeAs<Long>()
+    }.mapRpcError()
 
-    suspend fun submitQuizAttempt(
-        quizId: Long,
+    /** Nilai satu tugas/kuis untuk satu mahasiswa; rata-rata ikut masuk nilai akhir. */
+    suspend fun saveTaskGrade(
+        groupId: Long,
+        kind: String,
+        taskId: Long,
         studentId: Long,
-        answers: List<Int>,
-        correctCount: Int,
-        totalQuestions: Int,
         score: Double,
-    ): Result<Unit> = writeCatching {
-        val arr = JsonArray(answers.map { JsonPrimitive(it) })
-        db().from("quiz_attempts").insert(
-            QuizAttemptInsert(
-                quizId = quizId,
-                studentId = studentId,
-                answersJson = arr,
-                correctCount = correctCount,
-                totalQuestions = totalQuestions,
-                autoScore = score.coerceIn(0.0, 100.0),
-            ),
+        feedback: String?,
+    ): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "mentor_save_task_grade",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_kind", kind)
+                put("p_task_id", taskId)
+                put("p_student_id", studentId)
+                put("p_score", score.coerceIn(0.0, 100.0))
+                put("p_feedback", feedback?.trim()?.ifBlank { null })
+            },
         )
-    }
+        Unit
+    }.mapRpcError()
 }

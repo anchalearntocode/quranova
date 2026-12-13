@@ -68,9 +68,9 @@ fun AdminBobotScreen() {
     QCard {
         WeightStepper("Kehadiran", attendance) { attendance = it }
         DividerLine()
-        WeightStepper("Tugas rangkuman", assignment) { assignment = it }
+        WeightStepper("Tugas", assignment) { assignment = it }
         DividerLine()
-        WeightStepper("Kuis latihan", quiz) { quiz = it }
+        WeightStepper("Kuis / Google Form", quiz) { quiz = it }
         DividerLine()
         WeightStepper("Capaian hafalan", memorization) { memorization = it }
         DividerLine()

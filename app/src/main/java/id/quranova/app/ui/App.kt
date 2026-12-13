@@ -73,7 +73,7 @@ import id.quranova.app.ui.screens.AdminKelasScreen
 import id.quranova.app.ui.screens.AdminOverviewScreen
 import id.quranova.app.ui.screens.AdminSurahScreen
 import id.quranova.app.ui.screens.AdminWhitelistScreen
-import id.quranova.app.ui.screens.DosenBankSoalScreen
+import id.quranova.app.ui.screens.TugasKuisScreen
 import id.quranova.app.ui.screens.DosenKelasScreen
 import id.quranova.app.ui.screens.DosenMonitoringScreen
 import id.quranova.app.ui.screens.DosenNilaiScreen
@@ -107,7 +107,7 @@ private val mahasiswaScreens = listOf(
 )
 
 private val pjScreens = listOf(
-    ScreenDef("booking", "Booking", "War Booking", Lucide.CalendarCheck),
+    ScreenDef("booking", "Pementor", "Pementor kelas", Lucide.CalendarCheck),
 )
 
 private val mentorScreens = listOf(
@@ -115,7 +115,7 @@ private val mentorScreens = listOf(
     ScreenDef("presensi", "Presensi", "Presensi", Lucide.CalendarCheck),
     ScreenDef("hafalan", "Hafalan", "Setoran hafalan", Lucide.BookOpen),
     ScreenDef("forum", "Forum", "Forum & tugas", Lucide.MessageSquareText),
-    ScreenDef("soal", "Bank soal", "Bank soal & kuis", Lucide.ListChecks),
+    ScreenDef("soal", "Tugas & kuis", "Tugas & kuis", Lucide.ListChecks),
 )
 
 // Tab monitoring Pementor hanya terbuka setelah PJ memilih Pementor (kelompok aktif ada).
@@ -146,9 +146,9 @@ private val pementorExtra = listOf(
 )
 
 // PJ adalah mahasiswa yang ditunjuk dosen: seluruh fitur mahasiswa tetap ada,
-// lalu ditambah tab War Booking dan Riwayat.
+// lalu ditambah tab Pementor dan Riwayat relasi.
 private val pjExtra = listOf(
-    ScreenDef("riwayat", "Riwayat booking", "Riwayat booking", Lucide.History),
+    ScreenDef("riwayat", "Riwayat Pementor", "Riwayat relasi Pementor", Lucide.History),
 )
 
 private fun screensFor(role: Role): List<ScreenDef> = when (role) {
@@ -261,6 +261,7 @@ fun QuranovaApp(
     val extraItems = when (role) {
         Role.ADMIN -> adminExtra
         Role.PEMENTOR -> pementorExtra
+        Role.PJ -> pjExtra
         else -> emptyList()
     }
     val footerAction: Pair<String, () -> Unit>? =
@@ -337,9 +338,9 @@ fun QuranovaApp(
                             "rekap" -> MentorRekapScreen(activeGroup.name)
                             "monitoring" -> MentorMonitoringScreen(activeGroup.name)
                             "hafalan" -> MentorHafalanScreen(activeGroup.name)
-                            "forum" -> MentorForumScreen(activeGroup.name)
-                            "soal" -> DosenBankSoalScreen(
-                                classShort = activeGroup.name,
+                            "forum" -> MentorForumScreen(activeGroup.name, onOpenTasks = { screenKey = "soal" })
+                            "soal" -> TugasKuisScreen(
+                                groupName = activeGroup.name,
                                 groupIdOverride = activeGroup.id.toLongOrNull(),
                             )
                             "jadwal" -> MentorSlotScreen(activeGroup.name)
@@ -386,7 +387,7 @@ fun QuranovaApp(
             QBottomBar(
                 items = navScreens.map { NavItem(it.key, it.label, it.icon) },
                 selectedKey = navSelectedKey,
-                onSelect = { screenKey = it.key },
+                onSelect = { item -> screenKey = item.key; belajarTab = "Tugas" },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
             }
@@ -409,7 +410,8 @@ fun QuranovaApp(
                     }
                 },
                 extraTitle = when (role) {
-                    Role.PEMENTOR -> "Jadwal & bank soal"
+                    Role.PEMENTOR -> "Jadwal & rekap"
+                    Role.PJ -> "Relasi Pementor"
                     else -> "Master data"
                 },
                 extraItems = extraItems.map { NavItem(it.key, it.label, it.icon) },

@@ -81,6 +81,7 @@ import id.quranova.app.ui.theme.HeroOnDarkSecondary
 import id.quranova.app.ui.theme.HeroTrackBg
 import id.quranova.app.ui.theme.LocalExtendedColors
 import id.quranova.app.ui.theme.NavyPrimary
+import id.quranova.app.ui.theme.Poppins
 import id.quranova.app.ui.theme.QBrush
 import java.util.Locale
 
@@ -1001,7 +1002,7 @@ fun KeyValueRow(label: String, value: String, mono: Boolean = true) {
         Text(
             value,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = if (mono) GeistMono else FontFamily.Default,
+                fontFamily = if (mono) GeistMono else Poppins,
                 fontWeight = FontWeight.Medium,
             ),
             color = cs.onSurface,

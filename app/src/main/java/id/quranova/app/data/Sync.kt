@@ -269,6 +269,9 @@ object Sync {
         val mentorScoreByStudent = finalGradeRows
             .mapNotNull { g -> g.mentorScore?.let { g.studentId to it } }
             .toMap()
+        Live.mentorScoreAuthors = finalGradeRows
+            .mapNotNull { g -> g.mentorScoredBy?.let { byId[it]?.fullName?.let { name -> g.studentId to name } } }
+            .toMap()
 
         val materials = Repo.materials(myGroupIds)
         Live.materials = materials.sortedBy { it.meeting }.map { m ->
@@ -284,52 +287,64 @@ object Sync {
         }
 
         val assignments = Repo.assignments(myGroupIds)
-        val subs = Repo.submissions(assignments.map { it.id })
-        val myLatest = subs.filter { it.studentId == profile.id && it.isLatest }.associateBy { it.assignmentId }
-        val collectedByAssignment = subs
-            .filter { it.isLatest }
-            .map { it.assignmentId to it.studentId }
-            .distinct()
-            .groupingBy { it.first }
-            .eachCount()
-        Live.assignments = assignments.map { a ->
-            val s = myLatest[a.id]
+        val taskSubs = Repo.submissions(assignments.map { it.id })
+        val taskGradeByKey = taskSubs
+            .filter { it.score != null }
+            .associateBy { "${it.assignmentId}:${it.studentId}" }
+        val mentorName = { id: Long? -> id?.let { byId[it]?.fullName } ?: "" }
+        val taskCount = assignments.size
+        val taskDoneByStudent = taskSubs.filter { it.score != null }.groupingBy { it.studentId }.eachCount()
+        Live.assignments = assignments.sortedByDescending { it.createdAt ?: "" }.map { a ->
+            val mine = taskGradeByKey["${a.id}:${profile.id}"]
             Assignment(
                 id = a.id.toString(),
                 title = a.title,
                 meeting = materials.firstOrNull { it.id == a.materialId }?.meeting ?: 0,
                 due = fmtDate(a.dueDate),
-                dueNote = "Tenggat",
-                instructions = a.instructions,
-                submitted = s != null,
-                version = s?.version ?: 0,
-                score = s?.score,
-                feedback = s?.feedback,
-                summary = s?.summary,
-                fileUrl = s?.fileUrl,
+                instructions = a.instructions ?: "",
                 links = a.links,
-                collected = collectedByAssignment[a.id] ?: 0,
+                createdAt = a.createdAt ?: "",
+                score = mine?.score,
+                feedback = mine?.feedback,
+                taskTotal = taskCount,
+                done = taskDoneByStudent[a.id] ?: 0,
+                submissionNote = mine?.summaryText,
+                submissionFileUrl = mine?.fileUrl,
+                submittedAt = mine?.submittedAt?.let { fmtDate(it) },
             )
         }
 
-        if (profile.role != Role.MAHASISWA && profile.role != Role.PJ) {
-            Live.pendingSubmissions = subs
-                .filter { it.isLatest && it.score == null }
-                .sortedByDescending { it.submittedAt ?: "" }
-                .map { s ->
-                    val a = assignments.firstOrNull { it.id == s.assignmentId }
-                    PendingSubmission(
-                        id = s.id,
-                        assignmentTitle = a?.title ?: "Tugas",
-                        studentName = byId[s.studentId]?.fullName ?: "-",
-                        version = s.version,
-                        fileUrl = s.fileUrl,
-                        summary = s.summary,
-                        submittedAt = "${fmtDate(s.submittedAt)} ${fmtTime(s.submittedAt?.substringAfter('T'))}",
-                        score = s.score,
-                    )
-                }
+        val quizRows = runCatching { Repo.quizzes(myGroupIds) }.getOrDefault(emptyList())
+        val quizSubs = Repo.quizSubmissions(quizRows.map { it.id })
+        Live.quizzes = quizRows.sortedByDescending { it.createdAt ?: "" }.map { q ->
+            val mine = quizSubs.firstOrNull { it.quizId == q.id && it.studentId == profile.id }
+            Quiz(
+                id = q.id.toString(),
+                title = q.title,
+                link = q.description ?: "",
+                due = q.end?.let { fmtDate(it) } ?: "",
+                createdAt = q.createdAt ?: "",
+                score = mine?.score,
+            )
         }
+
+        Live.taskGrades = taskSubs
+            .filter { it.score != null }
+            .map { s ->
+                TaskGrade(
+                    kind = s.kind,
+                    taskId = s.assignmentId ?: s.quizId ?: 0,
+                    studentId = s.studentId,
+                    score = s.score ?: 0.0,
+                    feedback = s.feedback,
+                    gradedAt = fmtDate(s.gradedAt),
+                    submissionNote = s.summaryText,
+                    submissionFileUrl = s.fileUrl,
+                    submittedAt = s.submittedAt?.let { fmtDate(it) },
+                )
+            }
+        Live.gradedBy = taskSubs.mapNotNull { s -> s.gradedBy?.let { s.studentId to mentorName(it) } }.toMap()
+        val myAssessment = taskSubs.filter { it.studentId == profile.id }
 
         val mems = Repo.memorizations(myGroupIds)
         val targetStudentId = if (profile.role == Role.MAHASISWA || profile.role == Role.PJ) {
@@ -465,105 +480,74 @@ object Sync {
             }
         }
 
-        val slots = Repo.slots()
-        val bookings = Repo.bookings(myGroupIds)
-        val activeBySlot = bookings.filter { it.status == "ACTIVE" }.associateBy { it.slotId }
-        Live.slots.clear()
-        Live.slots.addAll(slots.sortedWith(compareBy({ it.date }, { it.start })).map { s ->
-            Slot(
-                id = s.id.toString(),
-                mentor = byId[s.mentorId]?.fullName ?: "-",
-                day = dayName(s.date),
-                date = fmtDate(s.date),
-                time = "${fmtTime(s.start)}–${fmtTime(s.end)}",
-                subuh = s.subuh,
-                takenBy = activeBySlot[s.id]?.let { b -> groups.firstOrNull { it.id == b.groupId }?.name },
-                published = s.status == "AVAILABLE",
-                mentorId = s.mentorId,
-                gender = if (s.gender == "IKHWAN") Gender.IKHWAN else Gender.AKHWAT,
-                status = s.status,
-                isoDate = s.date,
-                start = s.start,
-                end = s.end,
-                number = s.number,
-            )
-        })
-        Live.bookings = bookings.map { b ->
-            val slot = slots.firstOrNull { it.id == b.slotId }
-            Booking(
-                id = b.id.toString(),
-                mentor = slot?.mentorId?.let { byId[it]?.fullName } ?: "-",
-                date = slot?.let { fmtDate(it.date) } ?: "-",
-                time = slot?.let { "${fmtTime(it.start)}–${fmtTime(it.end)}" } ?: "-",
-                status = if (b.status == "ACTIVE") "Aktif" else "Dibatalkan",
-                note = b.cancelReason ?: "",
-                slotId = b.slotId,
-                groupId = b.groupId,
-                rawStatus = b.status,
-            )
-        }
-
-        val questionRows = runCatching { Repo.questions() }.getOrDefault(emptyList())
-        val questionById = questionRows.associateBy { it.id }
-        Live.questionBank = questionRows.map {
-            QuestionItem(
-                topic = it.topic,
-                question = it.question,
-                active = it.active,
-                answer = it.correct,
+        val termRow = runCatching { Repo.activeTerm() }.getOrNull()
+        Live.term = termRow?.let {
+            Term(
                 id = it.id,
-                options = listOf(it.optionA, it.optionB, it.optionC, it.optionD),
+                name = it.name,
+                startDate = fmtDate(it.startDate),
+                endDate = fmtDate(it.endDate),
             )
         }
 
-        val quizRows = runCatching { Repo.quizzes(myGroupIds) }.getOrDefault(emptyList())
-        val quizIds = quizRows.map { it.id }
-        val quizItems = runCatching { Repo.quizItems(quizIds) }.getOrDefault(emptyList())
-        val quizAttempts = runCatching { Repo.quizAttempts(quizIds) }.getOrDefault(emptyList())
-        val myAttemptByQuiz = quizAttempts
-            .filter { it.studentId == profile.id }
-            .associateBy { it.quizId }
+        val offeringRows = runCatching { Repo.offerings() }.getOrDefault(emptyList())
+        val assignmentRows = runCatching { Repo.mentoringAssignments() }.getOrDefault(emptyList())
 
-        Live.quizzes = quizRows.map { q ->
-            val linkedQuestions = quizItems
-                .filter { it.quizId == q.id }
-                .sortedBy { it.orderNo }
-                .mapNotNull { item ->
-                    val dto = questionById[item.questionId] ?: return@mapNotNull null
-                    val correctIdx = when (dto.correct.uppercase()) {
-                        "B" -> 1
-                        "C" -> 2
-                        "D" -> 3
-                        else -> 0
-                    }
-                    QuizQuestion(
-                        text = dto.question,
-                        options = listOf(dto.optionA, dto.optionB, dto.optionC, dto.optionD),
-                        correct = correctIdx,
+        Live.offerings.clear()
+        Live.offerings.addAll(
+            offeringRows
+                .sortedWith(compareBy({ it.day }, { it.start }))
+                .map { o ->
+                    Offering(
+                        id = o.id,
+                        mentorId = o.mentorId,
+                        mentor = o.mentorName,
+                        gender = if (o.gender == "IKHWAN") Gender.IKHWAN else Gender.AKHWAT,
+                        day = o.day,
+                        dayName = dayOfWeekName(o.day),
+                        start = o.start.take(5),
+                        end = o.end.take(5),
+                        subuh = o.subuh,
+                        status = o.status,
+                        takenByGroup = o.takenByGroupName,
+                        takenByGroupId = o.takenByGroupId,
                     )
-                }
-            val resolvedQuestions = linkedQuestions.ifEmpty { decodeQuizSnapshot(q.description) }
-            val myAttempt = myAttemptByQuiz[q.id]
-            Quiz(
-                id = q.id.toString(),
-                title = q.title,
-                questions = resolvedQuestions,
-                durationMin = q.duration,
-                window = "${fmtDate(q.start)} – ${fmtDate(q.end)}",
-                done = myAttempt != null,
-                score = myAttempt?.autoScore,
-            )
-        }
+                },
+        )
+
+        Live.relations = assignmentRows
+            .sortedWith(compareByDescending<MentoringAssignmentDto> { it.startedAt }.thenByDescending { it.id })
+            .map { a ->
+                MentoringRelation(
+                    id = a.id,
+                    groupId = a.groupId,
+                    groupName = a.groupName,
+                    classId = a.classId,
+                    mentorId = a.mentorId,
+                    mentor = a.mentorName,
+                    offeringId = a.offeringId,
+                    day = a.day,
+                    dayName = dayOfWeekName(a.day),
+                    start = a.start.take(5),
+                    end = a.end.take(5),
+                    subuh = a.subuh,
+                    termEndIso = a.termEnd.take(10),
+                    startedAt = fmtDate(a.startedAt),
+                    endedAt = a.endedAt?.let { fmtDate(it) },
+                    status = a.status,
+                    endReason = a.endReason,
+                    endedBy = a.endedByName,
+                )
+            }
 
         Live.progress = buildProgress(
             students = Live.students,
             sessions = sessions,
             records = records,
             assignments = assignments,
-            subs = subs,
             mems = mems,
-            quizzes = quizRows,
-            attempts = quizAttempts,
+            quizIds = quizRows.map { it.id },
+            scores = myAssessment,
             mentorScores = mentorScoreByStudent,
         )
         Live.synced = true
@@ -578,10 +562,9 @@ object Sync {
         sessions: List<SessionDto>,
         records: List<AttendanceRecordDto>,
         assignments: List<AssignmentDto>,
-        subs: List<SubmissionDto>,
         mems: List<MemorizationDto>,
-        quizzes: List<QuizDto>,
-        attempts: List<QuizAttemptDto>,
+        quizIds: List<Long>,
+        scores: List<SubmissionDto>,
         mentorScores: Map<Long, Double>,
     ): List<Progress> {
         if (students.isEmpty()) return emptyList()
@@ -594,23 +577,22 @@ object Sync {
             }
             while (att.size < 16) att += AttendanceKind.BELUM
 
-            val latest = subs.filter { it.studentId == sid && it.isLatest }
-            val graded = latest.mapNotNull { it.score }
+            val mine = scores.filter { it.studentId == sid }
+            val taskScores = mine.filter { it.assignmentId != null }.mapNotNull { it.score }
+            val quizScores = mine.filter { it.quizId != null }.mapNotNull { it.score }
             val myMem = mems.filter { it.studentId == sid }
             val passed = myMem.count { it.isPassed }
             val memScores = myMem.mapNotNull { it.score }
-            val myAttempts = attempts.filter { it.studentId == sid }
-            val avgQuiz = if (myAttempts.isEmpty()) 0.0 else myAttempts.map { it.autoScore }.average()
 
             Progress(
                 student = st,
                 attendance = att,
-                tugasDone = latest.size,
+                tugasDone = mine.count { it.assignmentId != null },
                 tugasTotal = assignments.size,
-                avgAssignment = if (graded.isEmpty()) 0.0 else graded.average(),
-                quizDone = myAttempts.size,
-                quizTotal = quizzes.size,
-                avgQuiz = avgQuiz,
+                avgAssignment = if (taskScores.isEmpty()) 0.0 else taskScores.average(),
+                quizDone = mine.count { it.quizId != null },
+                quizTotal = quizIds.size,
+                avgQuiz = if (quizScores.isEmpty()) 0.0 else quizScores.average(),
                 surahPassed = passed,
                 avgHafalan = if (memScores.isEmpty()) 0.0 else memScores.average(),
                 mentorScore = sid?.let { mentorScores[it] } ?: 0.0,

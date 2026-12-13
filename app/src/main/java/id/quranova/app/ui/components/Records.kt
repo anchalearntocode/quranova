@@ -33,9 +33,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.quranova.app.data.MemorizationStatus
+import id.quranova.app.ui.theme.AlpaRed
 import id.quranova.app.ui.theme.GeistMono
+import id.quranova.app.ui.theme.HadirGreen
+import id.quranova.app.ui.theme.IzinGrey
 import id.quranova.app.ui.theme.LocalExtendedColors
 import id.quranova.app.ui.theme.QuranTextStyles
+import id.quranova.app.ui.theme.SakitYellow
 
 enum class AttendanceKind(val label: String) {
     HADIR("Hadir"), IZIN("Izin"), SAKIT("Sakit"), ALPA("Alpa"), BELUM("Belum")
@@ -49,10 +53,10 @@ fun AttendanceStrip(
 ) {
     val cs = MaterialTheme.colorScheme
     val cells = (0 until total).map { kinds.getOrNull(it) ?: AttendanceKind.BELUM }
-    val hadirColor = cs.tertiary
-    val izinColor = cs.secondary.copy(alpha = 0.65f)
-    val sakitColor = cs.outline
-    val alpaColor = cs.error.copy(alpha = 0.78f)
+    val hadirColor = HadirGreen
+    val izinColor = IzinGrey
+    val sakitColor = SakitYellow
+    val alpaColor = AlpaRed
 
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -76,31 +80,9 @@ fun AttendanceStrip(
                             when (kind) {
                                 AttendanceKind.HADIR -> hadirColor
                                 AttendanceKind.IZIN -> izinColor
-                                AttendanceKind.SAKIT -> Color.Transparent
+                                AttendanceKind.SAKIT -> sakitColor
                                 AttendanceKind.ALPA -> alpaColor
                                 AttendanceKind.BELUM -> cs.surfaceVariant
-                            },
-                        )
-                        .then(
-                            if (kind == AttendanceKind.SAKIT) {
-                                // Pola garis diagonal = isyarat kedua selain warna (WCAG 1.4.1).
-                                Modifier
-                                    .drawBehind {
-                                        val step = 5.dp.toPx()
-                                        var x = -size.height
-                                        while (x < size.width) {
-                                            drawLine(
-                                                color = sakitColor,
-                                                start = Offset(x, size.height),
-                                                end = Offset(x + size.height, 0f),
-                                                strokeWidth = 1.dp.toPx(),
-                                            )
-                                            x += step
-                                        }
-                                    }
-                                    .border(1.2.dp, sakitColor, RoundedCornerShape(4.dp))
-                            } else {
-                                Modifier
                             },
                         ),
                 )
@@ -115,7 +97,7 @@ fun AttendanceStrip(
             ) {
                 LegendItem(hadirColor, "Hadir")
                 LegendItem(izinColor, "Izin")
-                LegendItem(Color.Transparent, "Sakit", border = sakitColor)
+                LegendItem(sakitColor, "Sakit")
                 LegendItem(alpaColor, "Alpa")
                 LegendItem(cs.surfaceVariant, "Belum")
             }
