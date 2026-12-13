@@ -69,7 +69,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.ClipboardList
+import com.composables.icons.lucide.FileSpreadsheet
+import com.composables.icons.lucide.FileText
+import com.composables.icons.lucide.Image
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Presentation
+import com.composables.icons.lucide.Upload
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import id.quranova.app.data.Assignment
@@ -92,9 +101,11 @@ import id.quranova.app.ui.components.PageHead
 import id.quranova.app.ui.components.PrimaryButton
 import id.quranova.app.ui.components.ProgressTrack
 import id.quranova.app.ui.components.QCard
+import id.quranova.app.ui.components.QBottomSheet
 import id.quranova.app.ui.components.QConfirmDialog
 import id.quranova.app.ui.components.SecondaryButton
 import id.quranova.app.ui.components.SectionHead
+import id.quranova.app.ui.components.SheetHeader
 import id.quranova.app.ui.components.StatusPill
 import id.quranova.app.ui.components.SurahRow
 import id.quranova.app.ui.components.SurahRowData
@@ -103,8 +114,11 @@ import id.quranova.app.ui.components.Tone
 import id.quranova.app.ui.components.fmtScore
 import id.quranova.app.ui.theme.Geist
 import id.quranova.app.ui.theme.GeistMono
+import id.quranova.app.ui.theme.HeroOnDarkPrimary
+import id.quranova.app.ui.theme.HeroOnDarkSecondary
 import id.quranova.app.ui.theme.LocalExtendedColors
 import id.quranova.app.ui.theme.Q
+import id.quranova.app.ui.theme.QBrush
 import id.quranova.app.ui.theme.QuranTextStyles
 import kotlinx.coroutines.launch
 
@@ -382,122 +396,118 @@ private fun SurahSheet(
     onClose: () -> Unit,
     onSave: (Memorization) -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     var status by remember { mutableStateOf(initial.status) }
     var scoreText by remember { mutableStateOf(initial.score?.let { fmtScore(it) } ?: "") }
     var note by remember { mutableStateOf(initial.note.orEmpty()) }
 
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        Surface(Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .statusBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Setoran hafalan", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                    }
-                }
-                Text(studentName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${surah.latin} · ${surah.ayah} ayat", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.height(2.dp))
-                        Text("Surah ke-${surah.number} · kurikulum wajib", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(surah.arabic, style = QuranTextStyles.arabicSurahTitle, color = MaterialTheme.colorScheme.onSurface)
-                }
-                Spacer(Modifier.height(18.dp))
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.BookOpen,
+            kicker = studentName,
+            title = "${surah.latin} · ${surah.ayah} ayat",
+            subtitle = "Surah ke-${surah.number} · kurikulum wajib",
+            trailing = {
+                Text(surah.arabic, style = QuranTextStyles.arabicSurahTitle, color = cs.onSurface)
+            },
+        )
+        Spacer(Modifier.height(20.dp))
 
-                Text("Status setoran", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MemorizationStatus.entries.forEach { option ->
-                        val active = status == option
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                                .background(if (active) androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant else androidx.compose.material3.MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-                                .border(1.dp, if (active) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                                .clickable { status = option }
-                                .padding(horizontal = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(option.label, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            if (active) StatusPill("Dipilih", Tone.DATA)
-                        }
-                    }
-                }
-
-                SectionHead("Skor setoran")
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .width(96.dp)
-                            .height(48.dp)
-                            .background(androidx.compose.material3.MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-                            .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 12.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        BasicTextField(
-                            value = scoreText,
-                            onValueChange = { input -> scoreText = input.filter { it.isDigit() }.take(3) },
-                            singleLine = true,
-                            textStyle = TextStyle(fontFamily = GeistMono, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
-                            cursorBrush = SolidColor(androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                        )
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Text("0–100 · kosongkan jika belum dinilai", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-
-                SectionHead("Catatan per surah")
-                Box(
+        Text("Status setoran", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            MemorizationStatus.entries.forEach { option ->
+                val active = status == option
+                Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 96.dp)
-                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-                        .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                        .padding(10.dp),
-                ) {
-                    if (note.isEmpty()) {
-                        Text("Contoh: idgham bighunnah pada ayat 3 perlu diulang.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    BasicTextField(
-                        value = note,
-                        onValueChange = { note = it },
-                        textStyle = TextStyle(fontFamily = Geist, fontSize = 13.sp, lineHeight = 19.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.height(18.dp))
-                PrimaryButton(
-                    "Simpan surah",
-                    onClick = {
-                        onSave(
-                            Memorization(
-                                surah.number,
-                                status,
-                                scoreText.toDoubleOrNull()?.coerceIn(0.0, 100.0),
-                                note.trim().ifBlank { null },
-                            ),
+                        .height(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) cs.primaryContainer else cs.surface)
+                        .border(
+                            1.5.dp,
+                            if (active) cs.primary else cs.outlineVariant,
+                            RoundedCornerShape(12.dp),
                         )
-                    },
-                    enabled = status == MemorizationStatus.BELUM_SETOR || scoreText.isBlank() || scoreText.toDoubleOrNull() != null,
-                )
-                Spacer(Modifier.height(24.dp))
+                        .clickable { status = option }
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        option.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (active) cs.onPrimaryContainer else cs.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (active) StatusPill("Dipilih", Tone.DATA)
+                }
             }
         }
+
+        SectionHead("Skor setoran")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .width(100.dp)
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cs.surfaceVariant)
+                    .border(1.5.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (scoreText.isEmpty()) {
+                    Text("0–100", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+                BasicTextField(
+                    value = scoreText,
+                    onValueChange = { input -> scoreText = input.filter { it.isDigit() }.take(3) },
+                    singleLine = true,
+                    textStyle = TextStyle(fontFamily = GeistMono, fontSize = 17.sp, color = cs.onSurface),
+                    cursorBrush = SolidColor(cs.primary),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text("Kosongkan jika belum dinilai", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+        }
+
+        SectionHead("Catatan per surah")
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 96.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(cs.surfaceVariant)
+                .border(1.5.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                .padding(12.dp),
+        ) {
+            if (note.isEmpty()) {
+                Text("Contoh: idgham bighunnah pada ayat 3 perlu diulang.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            }
+            BasicTextField(
+                value = note,
+                onValueChange = { note = it },
+                textStyle = TextStyle(fontFamily = Geist, fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurface),
+                cursorBrush = SolidColor(cs.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton(
+            "Simpan setoran",
+            onClick = {
+                onSave(
+                    Memorization(
+                        surah.number,
+                        status,
+                        scoreText.toDoubleOrNull()?.coerceIn(0.0, 100.0),
+                        note.trim().ifBlank { null },
+                    ),
+                )
+            },
+            enabled = status == MemorizationStatus.BELUM_SETOR || scoreText.isBlank() || scoreText.toDoubleOrNull() != null,
+        )
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -557,30 +567,28 @@ fun MentorForumScreen(groupName: String, onOpenTasks: () -> Unit = {}) {
     }
     val groupStudents = remember(groupName) { Sample.students.filter { it.group == groupName } }
 
-    PageHead("Forum", "$groupName · ${Sample.materials.size} materi")
+    PageHead("Forum", "$groupName · ${Sample.materials.size} materi · ${Sample.assignments.size + Sample.quizzes.size} tugas & kuis")
 
-    SectionHead(
-        "Materi kelas",
-        action = "Unggah",
-        onAction = {
-            uploadError = null
-            pickedName = null
-            pickedBytes = null
-            openUpload = true
-        },
-    )
+    Spacer(Modifier.height(16.dp))
+    ForumUploadCard(enabled = !busy) {
+        uploadError = null
+        pickedName = null
+        pickedBytes = null
+        openUpload = true
+    }
+
+    SectionHead("Materi kelas")
     if (Sample.materials.isEmpty()) {
-        EmptyFrame("Belum ada materi. Unggah berkas untuk dibagikan ke kelompok ini.")
+        EmptyFrame("Belum ada materi. Unggah berkas pertama untuk kelompok ini.")
     } else {
-        Sample.materials.lastOrNull()?.let { latest ->
-            Text(
-                "Terakhir: ${latest.title} · ${latest.date}",
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-        }
+        val latest = Sample.materials.last()
+        Text(
+            "${Sample.materials.size} berkas · terbaru ${latest.date}",
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Sample.materials.takeLast(6).reversed().forEach { material ->
                 MaterialCard(
@@ -791,8 +799,51 @@ private fun fileTone(file: String): Tone = when (file.substringAfterLast('.').lo
 }
 
 private fun fileTypeIcon(file: String): ImageVector = when (file.substringAfterLast('.').lowercase()) {
-    "jpg", "jpeg", "png", "webp" -> Icons.Rounded.Edit
-    else -> Icons.Rounded.Close
+    "xls", "xlsx" -> Lucide.FileSpreadsheet
+    "ppt", "pptx" -> Lucide.Presentation
+    "jpg", "jpeg", "png", "webp" -> Lucide.Image
+    else -> Lucide.FileText
+}
+
+@Composable
+private fun ForumUploadCard(enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(QBrush.hero)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(HeroOnDarkPrimary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Lucide.Upload, contentDescription = null, tint = HeroOnDarkPrimary, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                "Unggah materi baru",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                color = HeroOnDarkPrimary,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "PDF, gambar, atau dokumen — langsung tampil untuk kelompok",
+                style = MaterialTheme.typography.bodySmall,
+                color = HeroOnDarkSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        Icon(Lucide.ChevronRight, contentDescription = null, tint = HeroOnDarkPrimary, modifier = Modifier.size(22.dp))
+    }
 }
 
 @Composable
@@ -807,7 +858,6 @@ private fun MaterialCard(
     val tone = fileTone(material.file)
     QCard(modifier = Modifier.fillMaxWidth(), padding = 0) {
         Column {
-            AccentBar(tone)
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -819,8 +869,8 @@ private fun MaterialCard(
             ) {
                 Box(
                     Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(13.dp))
                         .background(cs.surfaceVariant),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -828,32 +878,45 @@ private fun MaterialCard(
                         fileTypeIcon(material.file),
                         contentDescription = null,
                         tint = cs.primary,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         material.title,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
+                        style = MaterialTheme.typography.titleSmall,
                         color = cs.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(6.dp))
+                    if (material.summary.isNotBlank()) {
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            material.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(7.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusPill("Pertemuan ${material.meeting}", Tone.DATA)
+                        StatusPill(fileTypeLabel(material.file), tone)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            material.date,
+                            "Pertemuan ${material.meeting} · ${material.date}",
                             fontSize = 11.sp,
                             color = cs.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                Spacer(Modifier.width(10.dp))
-                StatusPill(fileTypeLabel(material.file), tone)
+                if (material.url != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Lucide.ChevronRight, contentDescription = null, tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                }
             }
             DividerLine()
             Row(
@@ -875,26 +938,6 @@ private fun MaterialCard(
             }
         }
     }
-}
-
-@Composable
-private fun AccentBar(tone: Tone) {
-    val ext = LocalExtendedColors.current
-    val cs = MaterialTheme.colorScheme
-    val color = when (tone) {
-        Tone.POSITIVE -> ext.statusVerified.container
-        Tone.NEGATIVE -> ext.statusRejected.container
-        Tone.WARNING -> ext.statusPending.container
-        Tone.DATA -> cs.primary
-        Tone.NEUTRAL -> cs.surfaceVariant
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(4.dp)
-            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            .background(color),
-    )
 }
 
 @Composable
@@ -1085,158 +1128,101 @@ fun CreateTaskDialog(
     val allLinksValid = links.all { urlValid(it) }
     val filledLinks = links.map { it.trim() }.filter { it.isNotEmpty() }
 
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(
-                Modifier
-                    .padding(18.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(if (initial == null) "Buat tugas" else "Ubah tugas", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text("Mahasiswa membuka tautan tugas dari aplikasi; nilai diisi Pementor.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                QFieldInline("Judul tugas", title) { title = it }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Deskripsi", instructions) { instructions = it }
-                Spacer(Modifier.height(12.dp))
-                DueDateField(label = "Tenggat", date = due, onPick = { due = it })
-                Spacer(Modifier.height(14.dp))
-                Text("Tautan tugas", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                links.forEachIndexed { index, link ->
-                    if (index > 0) Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) {
-                            QFieldInline("Tautan ${index + 1}", link) { newValue ->
-                                links = links.toMutableList().also { it[index] = newValue }
-                            }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        IconButton(
-                            onClick = {
-                                links = links.toMutableList().also { it.removeAt(index) }.ifEmpty { listOf("") }
-                            },
-                        ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Hapus tautan", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.ClipboardList,
+            kicker = "Tugas kelompok",
+            title = if (initial == null) "Buat tugas" else "Ubah tugas",
+            subtitle = "Mahasiswa membuka tautan tugas dari aplikasi; nilai diisi Pementor.",
+            onClose = onClose,
+        )
+        Spacer(Modifier.height(16.dp))
+        QFieldInline("Judul tugas", title) { title = it }
+        Spacer(Modifier.height(10.dp))
+        QFieldInline("Deskripsi", instructions) { instructions = it }
+        Spacer(Modifier.height(14.dp))
+        DueDateField(label = "Tenggat", date = due, onPick = { due = it })
+        Spacer(Modifier.height(16.dp))
+        Text("Tautan tugas", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        links.forEachIndexed { index, link ->
+            if (index > 0) Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    QFieldInline("Tautan ${index + 1}", link) { newValue ->
+                        links = links.toMutableList().also { it[index] = newValue }
                     }
                 }
-                TextAction("+ Tambah tautan", onClick = { links = links + "" })
-                if (!allLinksValid) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Tautan harus diawali http:// atau https://",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                Spacer(Modifier.width(8.dp))
+                IconButton(
+                    onClick = {
+                        links = links.toMutableList().also { it.removeAt(index) }.ifEmpty { listOf("") }
+                    },
+                ) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Hapus tautan", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    if (initial == null) "Terbitkan tugas" else "Simpan perubahan",
-                    onClick = { due?.let { onSave(title.trim(), instructions.trim(), filledLinks, it) } },
-                    enabled = title.isNotBlank() && due != null && allLinksValid,
-                )
-                Spacer(Modifier.height(8.dp))
-                TextAction("Tutup", onClick = onClose)
             }
         }
+        Spacer(Modifier.height(4.dp))
+        TextAction("+ Tambah tautan", onClick = { links = links + "" })
+        if (!allLinksValid) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Tautan harus diawali http:// atau https://",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        PrimaryButton(
+            if (initial == null) "Terbitkan tugas" else "Simpan perubahan",
+            onClick = { due?.let { onSave(title.trim(), instructions.trim(), filledLinks, it) } },
+            enabled = title.isNotBlank() && due != null && allLinksValid,
+        )
+        Spacer(Modifier.height(6.dp))
     }
 }
 
 @Composable
 private fun NoteDialog(initial: String, onClose: () -> Unit, onSave: (String) -> Unit) {
+    val cs = MaterialTheme.colorScheme
     var text by remember { mutableStateOf(initial) }
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Catatan evaluasi", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text("Tajwid dan kelancaran, terlihat saat setoran.", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 96.dp)
-                        .background(androidx.compose.material3.MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-                        .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                        .padding(10.dp),
-                ) {
-                    if (text.isEmpty()) Text("Contoh: makhraj huruf qaf perlu diperbaiki.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    BasicTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        textStyle = TextStyle(fontFamily = Geist, fontSize = 13.sp, lineHeight = 19.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton("Simpan catatan", onClick = { onSave(text.trim()) }, enabled = text.isNotBlank())
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.BookOpen,
+            kicker = "Setoran hafalan",
+            title = "Catatan evaluasi",
+            subtitle = "Tajwid dan kelancaran, terlihat saat setoran.",
+            onClose = onClose,
+        )
+        Spacer(Modifier.height(16.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 110.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(cs.surfaceVariant)
+                .border(1.5.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                .padding(12.dp),
+        ) {
+            if (text.isEmpty()) {
+                Text("Contoh: makhraj huruf qaf perlu diperbaiki.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
             }
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                textStyle = TextStyle(fontFamily = Geist, fontSize = 14.sp, lineHeight = 20.sp, color = cs.onSurface),
+                cursorBrush = SolidColor(cs.primary),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton("Simpan catatan", onClick = { onSave(text.trim()) }, enabled = text.isNotBlank())
+        Spacer(Modifier.height(6.dp))
     }
 }
 
 /** Isi nilai satu tugas/kuis untuk seorang mahasiswa. */
-@Composable
-fun TaskGradeDialog(
-    title: String,
-    studentName: String,
-    taskTitle: String,
-    initialScore: Double?,
-    initialFeedback: String?,
-    busy: Boolean,
-    onClose: () -> Unit,
-    onSave: (Double, String?) -> Unit,
-) {
-    var score by remember {
-        mutableStateOf(initialScore?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "")
-    }
-    var feedback by remember { mutableStateOf(initialFeedback.orEmpty()) }
-    val value = score.toDoubleOrNull()
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(18.dp)) {
-                Text(studentName, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(2.dp))
-                Text("$title · $taskTitle", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                Text("Nilai (0-100)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    BasicTextField(
-                        value = score,
-                        onValueChange = { input -> score = input.filter { it.isDigit() }.take(3) },
-                        singleLine = true,
-                        textStyle = TextStyle(fontFamily = GeistMono, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Catatan untuk mahasiswa (opsional)", feedback) { feedback = it }
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    if (busy) "Menyimpan..." else "Simpan nilai",
-                    onClick = {
-                        if (value != null) onSave(value.coerceIn(0.0, 100.0), feedback.trim().ifBlank { null })
-                    },
-                    enabled = !busy && value != null && value <= 100,
-                )
-                Spacer(Modifier.height(8.dp))
-                TextAction("Tutup", onClick = onClose)
-            }
-        }
-    }
-}
-
 @Composable
 private fun UploadDialog(
     fileName: String?,
@@ -1246,58 +1232,84 @@ private fun UploadDialog(
     onClose: () -> Unit,
     onSave: (title: String, summary: String, meeting: Int) -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     var title by remember { mutableStateOf("") }
     var summary by remember { mutableStateOf("") }
     var meetingText by remember { mutableStateOf("8") }
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Unggah materi", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text("Berkas diunggah ke penyimpanan lalu tampil di forum kelompok.", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                        .clickable(enabled = !busy) { onPick() }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        fileName ?: "Pilih berkas (PDF, gambar, dokumen)",
-                        fontSize = 13.sp,
-                        color = if (fileName != null) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("Pilih", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Judul materi", title) { title = it }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Ringkasan", summary) { summary = it }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Pertemuan", meetingText) { meetingText = it.filter { c -> c.isDigit() }.take(2) }
-                if (error != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(error, fontSize = 12.sp, lineHeight = 17.sp, color = id.quranova.app.ui.theme.LocalExtendedColors.current.statusRejected.onContainer)
-                }
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    if (busy) "Mengunggah…" else "Unggah",
-                    onClick = {
-                        onSave(
-                            title.trim(),
-                            summary.trim(),
-                            (meetingText.toIntOrNull() ?: 8).coerceIn(1, 16),
-                        )
-                    },
-                    enabled = !busy && title.isNotBlank() && fileName != null,
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.Upload,
+            kicker = "Forum kelompok",
+            title = "Unggah materi",
+            subtitle = "Berkas langsung tampil untuk seluruh mahasiswa kelompok.",
+            onClose = onClose,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (fileName != null) cs.primaryContainer else cs.surfaceVariant)
+                .border(
+                    1.5.dp,
+                    if (fileName != null) cs.primary else cs.outlineVariant,
+                    RoundedCornerShape(14.dp),
+                )
+                .clickable(enabled = !busy) { onPick() }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cs.surface),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.Upload, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    fileName ?: "Pilih berkas",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
+                    color = cs.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    if (fileName != null) "Ketuk untuk mengganti berkas" else "PDF, gambar, Word, Excel, atau PowerPoint",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = cs.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+        Spacer(Modifier.height(14.dp))
+        QFieldInline("Judul materi", title) { title = it }
+        Spacer(Modifier.height(10.dp))
+        QFieldInline("Ringkasan", summary) { summary = it }
+        Spacer(Modifier.height(10.dp))
+        QFieldInline("Pertemuan", meetingText) { meetingText = it.filter { c -> c.isDigit() }.take(2) }
+        if (error != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(error, fontSize = 12.sp, lineHeight = 17.sp, color = LocalExtendedColors.current.statusRejected.onContainer)
+        }
+        Spacer(Modifier.height(18.dp))
+        PrimaryButton(
+            if (busy) "Mengunggah…" else "Unggah materi",
+            onClick = {
+                onSave(
+                    title.trim(),
+                    summary.trim(),
+                    (meetingText.toIntOrNull() ?: 8).coerceIn(1, 16),
+                )
+            },
+            enabled = !busy && title.isNotBlank() && fileName != null,
+        )
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -1309,77 +1321,71 @@ private fun SetoranReviewDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val cs = MaterialTheme.colorScheme
     var scoreText by remember { mutableStateOf("85") }
     var note by remember { mutableStateOf("") }
     val value = scoreText.toDoubleOrNull()
 
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(18.dp)) {
-                Text(item.studentName, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "Surah ${item.surahNumber} · ${item.surahLatin} · ${item.ayah} ayat",
-                    fontSize = 12.sp,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                val vp = item.videoPath
-                if (vp != null) {
-                    Spacer(Modifier.height(10.dp))
-                    SecondaryButton("Putar video setoran", onClick = {
-                        scope.launch {
-                            runCatching {
-                                val url = Repo.hafalanVideoUrl(vp)
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            }.onFailure {
-                                Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    })
-                }
-                Spacer(Modifier.height(12.dp))
-                Text("Nilai hafalan (0–100)", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    BasicTextField(
-                        value = scoreText,
-                        onValueChange = { input -> scoreText = input.filter { it.isDigit() }.take(3) },
-                        singleLine = true,
-                        textStyle = TextStyle(fontFamily = GeistMono, fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface),
-                        cursorBrush = SolidColor(androidx.compose.material3.MaterialTheme.colorScheme.primary),
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Catatan (opsional)", note) { note = it }
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    "Setujui & luluskan",
-                    onClick = {
-                        if (value != null) onSubmit(true, value.coerceIn(0.0, 100.0), note.trim().ifBlank { null })
-                    },
-                    enabled = value != null && value <= 100,
-                )
-                Spacer(Modifier.height(8.dp))
-                SecondaryButton("Minta perbaikan", onClick = {
-                    if (value != null) {
-                        onSubmit(
-                            false,
-                            value.coerceIn(0.0, 100.0),
-                            note.trim().ifBlank { "Perbaiki bacaan lalu setor ulang." },
-                        )
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.ClipboardList,
+            kicker = "Video setoran menunggu review",
+            title = item.studentName,
+            subtitle = "Surah ${item.surahNumber} · ${item.surahLatin} · ${item.ayah} ayat",
+            onClose = onClose,
+        )
+        val vp = item.videoPath
+        if (vp != null) {
+            Spacer(Modifier.height(16.dp))
+            SecondaryButton("Putar video setoran", onClick = {
+                scope.launch {
+                    runCatching {
+                        val url = Repo.hafalanVideoUrl(vp)
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }.onFailure {
+                        Toast.makeText(context, "Tidak ada aplikasi pemutar", Toast.LENGTH_SHORT).show()
                     }
-                })
-                Spacer(Modifier.height(8.dp))
-                TextAction("Tutup", onClick = onClose)
-            }
+                }
+            })
         }
+        Spacer(Modifier.height(18.dp))
+        Text("Nilai hafalan (0–100)", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(cs.surfaceVariant)
+                .border(1.5.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            BasicTextField(
+                value = scoreText,
+                onValueChange = { input -> scoreText = input.filter { it.isDigit() }.take(3) },
+                singleLine = true,
+                textStyle = TextStyle(fontFamily = GeistMono, fontSize = 17.sp, color = cs.onSurface),
+                cursorBrush = SolidColor(cs.primary),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        QFieldInline("Catatan (opsional)", note) { note = it }
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton(
+            "Setujui & luluskan",
+            onClick = {
+                if (value != null) onSubmit(true, value.coerceIn(0.0, 100.0), note.trim().ifBlank { null })
+            },
+            enabled = value != null && value <= 100,
+        )
+        Spacer(Modifier.height(8.dp))
+        SecondaryButton("Minta perbaikan", onClick = {
+            if (value != null) {
+                onSubmit(false, value.coerceIn(0.0, 100.0), note.trim().ifBlank { "Perbaiki bacaan lalu setor ulang." })
+            }
+        })
+        Spacer(Modifier.height(6.dp))
     }
 }
 
@@ -1392,48 +1398,56 @@ private fun EditMaterialDialog(
     onClose: () -> Unit,
     onSave: (title: String) -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     var title by remember { mutableStateOf("") }
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.padding(18.dp)) {
-                Text("Edit materi", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text("Berkas baru menggantikan berkas lama di forum kelompok.", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                        .clickable(enabled = !busy) { onPick() }
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        fileName ?: "Pilih berkas pengganti (PDF, gambar, dokumen)",
-                        fontSize = 13.sp,
-                        color = if (fileName != null) androidx.compose.material3.MaterialTheme.colorScheme.onSurface else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("Pilih", fontSize = 12.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                }
-                Spacer(Modifier.height(10.dp))
-                QFieldInline("Judul materi", title) { title = it }
-                if (error != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(error, fontSize = 12.sp, lineHeight = 17.sp, color = id.quranova.app.ui.theme.LocalExtendedColors.current.statusRejected.onContainer)
-                }
-                Spacer(Modifier.height(14.dp))
-                PrimaryButton(
-                    if (busy) "Menyimpan…" else "Simpan",
-                    onClick = { onSave(title.trim()) },
-                    enabled = !busy && title.isNotBlank(),
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.FileText,
+            kicker = "Forum kelompok",
+            title = "Edit materi",
+            subtitle = "Berkas baru menggantikan berkas lama di forum kelompok.",
+            onClose = onClose,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (fileName != null) cs.primaryContainer else cs.surfaceVariant)
+                .border(
+                    1.5.dp,
+                    if (fileName != null) cs.primary else cs.outlineVariant,
+                    RoundedCornerShape(14.dp),
                 )
-                Spacer(Modifier.height(8.dp))
-                TextAction("Tutup", onClick = onClose)
-            }
+                .clickable(enabled = !busy) { onPick() }
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Lucide.Upload, contentDescription = null, tint = cs.primary, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(
+                fileName ?: "Pilih berkas pengganti",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text("Pilih", style = MaterialTheme.typography.labelLarge, color = cs.primary)
         }
+        Spacer(Modifier.height(14.dp))
+        QFieldInline("Judul materi", title) { title = it }
+        if (error != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(error, fontSize = 12.sp, lineHeight = 17.sp, color = LocalExtendedColors.current.statusRejected.onContainer)
+        }
+        Spacer(Modifier.height(18.dp))
+        PrimaryButton(
+            if (busy) "Menyimpan…" else "Simpan perubahan",
+            onClick = { onSave(title.trim()) },
+            enabled = !busy && title.isNotBlank(),
+        )
+        Spacer(Modifier.height(6.dp))
     }
 }
 

@@ -21,6 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ClipboardList
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Users
 import com.composables.icons.lucide.X
@@ -40,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -66,12 +69,14 @@ import id.quranova.app.ui.components.FilterChips
 import id.quranova.app.ui.components.PageHead
 import id.quranova.app.ui.components.PrimaryButton
 import id.quranova.app.ui.components.QCard
+import id.quranova.app.ui.components.QBottomSheet
 import id.quranova.app.ui.components.QConfirmDialog
 import id.quranova.app.ui.components.QField
 import id.quranova.app.ui.components.QSearchField
 import id.quranova.app.ui.components.ScoreBarRow
 import id.quranova.app.ui.components.SecondaryButton
 import id.quranova.app.ui.components.SectionHead
+import id.quranova.app.ui.components.SheetHeader
 import id.quranova.app.ui.components.StatusPill
 import id.quranova.app.ui.components.TextAction
 import id.quranova.app.ui.components.Tone
@@ -103,7 +108,7 @@ fun DosenOverviewScreen(
     val avgHadir = if (list.isEmpty()) 0.0 else list.map { it.attendancePct }.average()
     val avgHafalan = if (list.isEmpty()) 0.0 else list.map { it.hafalanPct }.average()
     val below60 = scores.count { it < 60 }
-    val belumSyarat = list.count { it.surahPassed < 20 }
+    val belumSyarat = list.count { it.surahPassed < Sample.weightMinSurah }
     val locked = list.count { it.blockedFromA(w) }
     val letters = listOf("A", "A-", "B+", "B", "B-", "C+", "C", "D", "E")
         .map { l -> l to list.count { it.letter(w) == l } }
@@ -126,9 +131,9 @@ fun DosenOverviewScreen(
         onAction = onOpenNilai,
     )
     val hafalanNote = if (belumSyarat == list.size) {
-        "belum ada yang memenuhi syarat hafalan nilai A (20 surah)"
+        "belum ada yang memenuhi syarat hafalan nilai A (${Sample.weightMinSurah} surah)"
     } else {
-        "$belumSyarat belum memenuhi syarat hafalan nilai A (20 surah)"
+        "$belumSyarat belum memenuhi syarat hafalan nilai A (${Sample.weightMinSurah} surah)"
     }
     Text(
         "$below60 mahasiswa di bawah 60; $hafalanNote." +
@@ -556,12 +561,12 @@ private fun DosenGradeSheet(
                     DetailRow("Kuis dinilai", "${p.quizDone} dari ${p.quizTotal}")
                     DetailRow("Surah lulus", "${p.surahPassed} dari 25")
                     DetailRow("Nilai mentoring", fmt1(p.mentorScore))
-                    DetailRow("Kontribusi SIAKAD 20%", fmt1(p.siakadContribution(w)))
-                    DetailRow("Bobot berlaku", "v1 · total ${w.total}%")
+                    DetailRow("Kontribusi SIAKAD ${Sample.weightSiakad}%", fmt1(score * Sample.weightSiakad / 100.0))
+                    DetailRow("Bobot berlaku", "v${Sample.weightVersion} · total ${w.total}%")
                 }
                 SectionHead("Syarat nilai A")
                 val unmet = mutableListOf<String>()
-                if (p.surahPassed < 20) unmet += "hafalan ${p.surahPassed}/20 surah"
+                if (p.surahPassed < Sample.weightMinSurah) unmet += "hafalan ${p.surahPassed}/${Sample.weightMinSurah} surah"
                 if (p.mentorScore < 60.0) unmet += "mentoring ${fmt1(p.mentorScore)}/60,0"
                 if (score < 85) unmet += "nilai ${fmt1(score)}/85,0"
                 QCard {
@@ -897,86 +902,146 @@ private fun TaskStudentsSheet(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val cs = MaterialTheme.colorScheme
     var editing by remember { mutableStateOf<id.quranova.app.data.Student?>(null) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-            Column(
-                Modifier
-                    .statusBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (kind == "TUGAS") "Nilai tugas" else "Nilai kuis", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
-                        Icon(Lucide.X, contentDescription = "Tutup", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                    }
-                }
-                Text(title, fontSize = 20.sp, lineHeight = 26.sp, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(2.dp))
-                Text("${grades.size} dari ${students.size} mahasiswa sudah dinilai", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(14.dp))
-                if (students.isEmpty()) {
-                    EmptyFrame("Belum ada mahasiswa terdaftar di kelompok ini.")
-                } else {
-                    QCard(padding = 0) {
-                        Column {
-                            students.forEachIndexed { index, st ->
-                                if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
-                                val sid = st.id.toLongOrNull()
-                                val g = sid?.let { grades[it] }
-                                Row(
-                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(st.name.ifBlank { st.nim }, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            if (g != null) "Nilai ${g.score.toInt().takeIf { g.score % 1.0 == 0.0 } ?: g.score} · ${g.gradedAt}" else "Belum dinilai",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                    TextAction(if (g != null) "Ubah" else "Isi", onClick = { editing = st })
+
+    QBottomSheet(onClose = {
+        if (editing != null) {
+            if (!busy) editing = null
+        } else {
+            onClose()
+        }
+    }) {
+        val st = editing
+        if (st == null) {
+            SheetHeader(
+                icon = Lucide.ClipboardList,
+                kicker = if (kind == "TUGAS") "Tugas kelompok" else "Kuis kelompok",
+                title = title,
+                subtitle = if (kind == "TUGAS") "Nilai tugas" else "Nilai kuis",
+                onClose = onClose,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "${grades.size} dari ${students.size} mahasiswa sudah dinilai",
+                style = MaterialTheme.typography.bodySmall,
+                color = cs.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            if (students.isEmpty()) {
+                EmptyFrame("Belum ada mahasiswa terdaftar di kelompok ini.")
+            } else {
+                QCard(padding = 0) {
+                    Column {
+                        students.forEachIndexed { index, student ->
+                            if (index > 0) Box(Modifier.padding(horizontal = 16.dp)) { DividerLine() }
+                            val sid = student.id.toLongOrNull()
+                            val g = sid?.let { grades[it] }
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        student.name.ifBlank { student.nim },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = cs.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        if (g != null) "Nilai ${g.score.toInt().takeIf { g.score % 1.0 == 0.0 } ?: g.score} · ${g.gradedAt}" else "Belum dinilai",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cs.onSurfaceVariant,
+                                    )
                                 }
+                                TextAction(if (g != null) "Ubah" else "Isi", onClick = { editing = student })
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(24.dp))
             }
-        }
-    }
-    editing?.let { st ->
-        val sid = st.id.toLongOrNull() ?: 0
-        val current = grades[sid]
-        TaskGradeDialog(
-            title = if (kind == "TUGAS") "Tugas" else "Kuis",
-            studentName = st.name.ifBlank { st.nim },
-            taskTitle = title,
-            initialScore = current?.score,
-            initialFeedback = current?.feedback,
-            busy = busy,
-            onClose = { if (!busy) editing = null },
-            onSave = { score, feedback ->
-                val profile = Live.profile
-                if (profile == null || groupId == null) {
-                    Toast.makeText(context, "Masuk sebagai Pementor untuk menilai", Toast.LENGTH_LONG).show()
-                } else {
-                    onBusy(true)
-                    scope.launch {
-                        RepoWrite.saveTaskGrade(groupId, kind, taskId, sid, score, feedback)
-                            .onSuccess {
-                                Sync.refresh(profile)
-                                editing = null
-                            }
-                            .onFailure { Toast.makeText(context, it.message ?: "Gagal menyimpan nilai", Toast.LENGTH_LONG).show() }
-                        onBusy(false)
+            Spacer(Modifier.height(6.dp))
+        } else {
+            val sid = st.id.toLongOrNull() ?: 0
+            val current = grades[sid]
+            var score by remember(st) {
+                mutableStateOf(
+                    current?.score?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+                )
+            }
+            var feedback by remember(st) { mutableStateOf(current?.feedback.orEmpty()) }
+            val value = score.toDoubleOrNull()
+
+            SheetHeader(
+                icon = Lucide.ClipboardList,
+                kicker = if (kind == "TUGAS") "Tugas · $title" else "Kuis · $title",
+                title = st.name.ifBlank { st.nim },
+                subtitle = "Isi nilai 0–100 untuk mahasiswa ini",
+                onClose = null,
+                trailing = {
+                    IconButton(
+                        onClick = { if (!busy) editing = null },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Lucide.ArrowLeft, contentDescription = "Kembali", tint = cs.onSurfaceVariant, modifier = Modifier.size(20.dp))
                     }
-                }
-            },
-        )
+                },
+            )
+            Spacer(Modifier.height(18.dp))
+            Text("Nilai (0–100)", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cs.surfaceVariant)
+                    .border(1.5.dp, cs.outlineVariant, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                BasicTextField(
+                    value = score,
+                    onValueChange = { input -> score = input.filter { it.isDigit() }.take(3) },
+                    singleLine = true,
+                    textStyle = TextStyle(fontFamily = GeistMono, fontSize = 17.sp, color = cs.onSurface),
+                    cursorBrush = SolidColor(cs.primary),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            QFieldInline("Catatan untuk mahasiswa (opsional)", feedback) { feedback = it }
+            Spacer(Modifier.height(20.dp))
+            PrimaryButton(
+                if (busy) "Menyimpan..." else "Simpan nilai",
+                onClick = {
+                    val profile = Live.profile
+                    if (profile == null || groupId == null) {
+                        Toast.makeText(context, "Masuk sebagai Pementor untuk menilai", Toast.LENGTH_LONG).show()
+                    } else if (value != null) {
+                        onBusy(true)
+                        scope.launch {
+                            RepoWrite.saveTaskGrade(
+                                groupId, kind, taskId, sid,
+                                value.coerceIn(0.0, 100.0),
+                                feedback.trim().ifBlank { null },
+                            )
+                                .onSuccess {
+                                    Sync.refresh(profile)
+                                    editing = null
+                                }
+                                .onFailure {
+                                    Toast.makeText(context, it.message ?: "Gagal menyimpan nilai", Toast.LENGTH_LONG).show()
+                                }
+                            onBusy(false)
+                        }
+                    }
+                },
+                enabled = !busy && value != null && value <= 100,
+            )
+            Spacer(Modifier.height(6.dp))
+        }
     }
 }
 
@@ -994,31 +1059,30 @@ private fun CreateQuizDialog(
         mutableStateOf(initial?.due?.let { d -> runCatching { java.time.LocalDate.parse(d, fmt) }.getOrNull() })
     }
     val linkValid = (link.startsWith("http://") || link.startsWith("https://"))
-    Dialog(onDismissRequest = onClose) {
-        Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.large) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp)) {
-                Text(if (initial == null) "Buat kuis" else "Ubah kuis", fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(4.dp))
-                Text("Tempelkan tautan Google Form. Nilai dikoreksi di luar aplikasi lalu diisi Pementor.", fontSize = 12.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                QField("Judul kuis", title, { title = it }, "Kuis Tajwid — Hukum Nun Sukun")
-                Spacer(Modifier.height(10.dp))
-                QField("Tautan Google Form", link, { link = it }, "https://forms.gle/...")
-                if (link.isNotBlank() && !linkValid) {
-                    Spacer(Modifier.height(4.dp))
-                    Text("Tautan harus diawali http:// atau https://", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
-                }
-                Spacer(Modifier.height(12.dp))
-                DueDateField(label = "Tenggat", date = due, onPick = { due = it })
-                Spacer(Modifier.height(16.dp))
-                PrimaryButton(
-                    if (initial == null) "Terbitkan kuis" else "Simpan perubahan",
-                    onClick = { due?.let { onSave(title.trim(), "", link.trim(), it) } },
-                    enabled = title.isNotBlank() && linkValid && due != null,
-                )
-                Spacer(Modifier.height(8.dp))
-                TextAction("Tutup", onClick = onClose)
-            }
+    QBottomSheet(onClose = onClose) {
+        SheetHeader(
+            icon = Lucide.ClipboardList,
+            kicker = "Kuis kelompok",
+            title = if (initial == null) "Buat kuis" else "Ubah kuis",
+            subtitle = "Tempelkan tautan Google Form. Nilai dikoreksi di luar aplikasi lalu diisi Pementor.",
+            onClose = onClose,
+        )
+        Spacer(Modifier.height(16.dp))
+        QField("Judul kuis", title, { title = it }, "Kuis Tajwid — Hukum Nun Sukun")
+        Spacer(Modifier.height(10.dp))
+        QField("Tautan Google Form", link, { link = it }, "https://forms.gle/...")
+        if (link.isNotBlank() && !linkValid) {
+            Spacer(Modifier.height(4.dp))
+            Text("Tautan harus diawali http:// atau https://", fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
         }
+        Spacer(Modifier.height(14.dp))
+        DueDateField(label = "Tenggat", date = due, onPick = { due = it })
+        Spacer(Modifier.height(20.dp))
+        PrimaryButton(
+            if (initial == null) "Terbitkan kuis" else "Simpan perubahan",
+            onClick = { due?.let { onSave(title.trim(), "", link.trim(), it) } },
+            enabled = title.isNotBlank() && linkValid && due != null,
+        )
+        Spacer(Modifier.height(6.dp))
     }
 }

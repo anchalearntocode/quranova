@@ -328,7 +328,7 @@ object Sync {
             )
         }
 
-        Live.taskGrades = taskSubs
+        Live.taskGrades = (taskSubs + quizSubs)
             .filter { it.score != null }
             .map { s ->
                 TaskGrade(
@@ -343,8 +343,7 @@ object Sync {
                     submittedAt = s.submittedAt?.let { fmtDate(it) },
                 )
             }
-        Live.gradedBy = taskSubs.mapNotNull { s -> s.gradedBy?.let { s.studentId to mentorName(it) } }.toMap()
-        val myAssessment = taskSubs.filter { it.studentId == profile.id }
+        Live.gradedBy = (taskSubs + quizSubs).mapNotNull { s -> s.gradedBy?.let { s.studentId to mentorName(it) } }.toMap()
 
         val mems = Repo.memorizations(myGroupIds)
         val targetStudentId = if (profile.role == Role.MAHASISWA || profile.role == Role.PJ) {
@@ -547,7 +546,7 @@ object Sync {
             assignments = assignments,
             mems = mems,
             quizIds = quizRows.map { it.id },
-            scores = myAssessment,
+            scores = taskSubs + quizSubs,
             mentorScores = mentorScoreByStudent,
         )
         Live.synced = true

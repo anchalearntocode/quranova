@@ -214,7 +214,10 @@ fun QuranovaApp(
         val tag = short.ifBlank { fallback }
         if (name.isBlank()) return tag
         if (tag.isBlank()) return name
-        val alreadyHas = name.contains(code, ignoreCase = true) || name.contains(tag, ignoreCase = true)
+        fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        val flatName = norm(name)
+        val alreadyHas = (code.isNotBlank() && flatName.contains(norm(code))) ||
+            (tag.isNotBlank() && flatName.contains(norm(tag)))
         return if (alreadyHas) name else "$name · $tag"
     }
 
@@ -247,7 +250,7 @@ fun QuranovaApp(
     }
     val headerName = greetingName(user.name)
     val contextLine = when (role) {
-        Role.MAHASISWA -> "${Sample.classInfo.name} · ${Sample.classInfo.short} · ${Sample.classInfo.year}"
+        Role.MAHASISWA -> "${formatClassLabel(Sample.classInfo.name, Sample.classInfo.code, Sample.classInfo.short, "")} · ${Sample.classInfo.year}"
         Role.PJ -> "PJ Kelas · ${Sample.classInfo.short} · ${Sample.classInfo.year}"
         Role.PEMENTOR -> "Pementor · ${activeGroup.name} · ${Sample.classInfo.year}"
         Role.DOSEN -> "Dosen Pengampu · ${if (showAllClasses) ALL_CLASSES else activeClass.short} · ${Sample.classInfo.year}"
