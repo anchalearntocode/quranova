@@ -347,9 +347,11 @@ object RepoWrite {
         mime: String,
     ): Result<Unit> = writeCatching {
         val bucket = db().storage.from("hafalan")
+        // Path selalu unik per unggahan. Jangan pakai upsert: policy Storage untuk
+        // mahasiswa hanya INSERT (baca dibatasi Pementor), sehingga upsert bisa ditolak RLS.
         val path = "u$studentId/s$surahCatalogId-${System.currentTimeMillis()}-${safeName(fileName)}"
         bucket.upload(path, bytes) {
-            upsert = true
+            upsert = false
             contentType = mime.let { io.ktor.http.ContentType.parse(it) }
         }
         // Bucket hafalan privat: hanya path yang disimpan, URL dibuat bertanda tangan
@@ -738,17 +740,6 @@ object RepoWrite {
                 put("p_user_id", userId)
             },
         )
-        Unit
-    }
-
-    /** Dosen pengampu menetapkan Pementor kelompok tanpa menunggu War Booking PJ. */
-    suspend fun dosenSetMentor(groupId: Long, mentorUserId: Long?): Result<Unit> = writeCatching {
-        db().from("class_groups").update({
-            set("active_mentor_id", mentorUserId)
-            set("updated_at", nowIso())
-        }) {
-            filter { eq("id", groupId) }
-        }
         Unit
     }
 

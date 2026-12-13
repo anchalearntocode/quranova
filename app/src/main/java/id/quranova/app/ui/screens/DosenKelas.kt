@@ -65,7 +65,6 @@ fun DosenKelasScreen(classShort: String) {
     var tab by remember { mutableStateOf("Kelompok") }
     val pjByGroup = remember { mutableStateMapOf<String, String>().apply { Sample.groups.forEach { put(it.id, it.pj) } } }
     var pjPickerGroup by remember { mutableStateOf<Group?>(null) }
-    var mentorPickerGroup by remember { mutableStateOf<Group?>(null) }
     var busy by remember { mutableStateOf(false) }
     var verifyAllBusy by remember { mutableStateOf(false) }
     var verifyAllDone by remember { mutableStateOf(0) }
@@ -164,19 +163,11 @@ fun DosenKelasScreen(classShort: String) {
                         Text("Pementor", fontSize = 11.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            if (group.mentor == "-") "Belum ditetapkan" else group.mentor,
+                            if (group.mentor == "-") "Belum ditetapkan · dipesan oleh PJ lewat War Booking" else group.mentor,
                             fontSize = 14.sp,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                    Text(
-                        "Ubah",
-                        fontSize = 12.sp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .padding(vertical = 6.dp)
-                            .clickable { mentorPickerGroup = group },
-                    )
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -304,95 +295,6 @@ fun DosenKelasScreen(classShort: String) {
             fontSize = 11.sp,
             lineHeight = 16.sp,
             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-
-    mentorPickerGroup?.let { group ->
-        val groupId = group.id.toLongOrNull()
-        val options = Sample.accounts.filter {
-            it.role == id.quranova.app.data.Role.PEMENTOR && (it.gender == null || it.gender == group.gender)
-        }
-        AlertDialog(
-            onDismissRequest = { if (!busy) mentorPickerGroup = null },
-            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(12.dp),
-            title = { Text("Pilih Pementor ${group.name}", fontSize = 16.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface) },
-            text = {
-                Column {
-                    if (options.isEmpty()) {
-                        Text("Belum ada akun Pementor dengan gender yang sesuai.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    options.forEach { mentor ->
-                        val active = group.mentor == mentor.name
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 4.dp)
-                                .background(if (active) androidx.compose.material3.MaterialTheme.colorScheme.surfaceVariant else androidx.compose.material3.MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 12.dp, vertical = 11.dp)
-                                .clickable {
-                                    val profile = Live.profile
-                                    val uid = mentor.id.toLongOrNull()
-                                    if (profile == null || groupId == null || uid == null) {
-                                        Toast.makeText(context, "Tidak bisa menetapkan Pementor saat ini", Toast.LENGTH_LONG).show()
-                                    } else if (!busy) {
-                                        busy = true
-                                        scope.launch {
-                                            RepoWrite.dosenSetMentor(groupId, uid)
-                                                .onSuccess {
-                                                    Sync.refresh(profile)
-                                                    mentorPickerGroup = null
-                                                    Toast.makeText(context, "${mentor.name} ditetapkan sebagai Pementor ${group.name}", Toast.LENGTH_LONG).show()
-                                                }
-                                                .onFailure {
-                                                    Toast.makeText(context, it.message ?: "Gagal menetapkan Pementor", Toast.LENGTH_LONG).show()
-                                                }
-                                            busy = false
-                                        }
-                                    }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(mentor.name, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            if (active) StatusPill("Aktif", Tone.DATA)
-                        }
-                    }
-                    if (group.mentor != "-") {
-                        Spacer(Modifier.height(8.dp))
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val profile = Live.profile
-                                    if (profile == null || groupId == null) {
-                                        Toast.makeText(context, "Tidak bisa melepas Pementor saat ini", Toast.LENGTH_LONG).show()
-                                    } else if (!busy) {
-                                        busy = true
-                                        scope.launch {
-                                            RepoWrite.dosenSetMentor(groupId, null)
-                                                .onSuccess {
-                                                    Sync.refresh(profile)
-                                                    mentorPickerGroup = null
-                                                }
-                                                .onFailure {
-                                                    Toast.makeText(context, it.message ?: "Gagal melepas Pementor", Toast.LENGTH_LONG).show()
-                                                }
-                                            busy = false
-                                        }
-                                    }
-                                }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            Text("Lepas Pementor", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.error)
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { mentorPickerGroup = null }) {
-                    Text("Tutup", fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.primary)
-                }
-            },
         )
     }
 
