@@ -649,6 +649,7 @@ fun TugasKuisScreen(groupName: String, groupIdOverride: Long? = null) {
     var showQuiz by remember { mutableStateOf(false) }
     var editQuiz by remember { mutableStateOf<Quiz?>(null) }
     var gradeTarget by remember { mutableStateOf<Pair<String, Any>?>(null) }
+    var deleteTarget by remember { mutableStateOf<Pair<String, Any>?>(null) }
     var busy by remember { mutableStateOf(false) }
 
     val groupId = groupIdOverride ?: Live.myGroupId
@@ -729,6 +730,7 @@ fun TugasKuisScreen(groupName: String, groupIdOverride: Long? = null) {
                 total = students.size,
                 onEdit = { editTask = task; showTask = true },
                 onGrade = { gradeTarget = "TUGAS" to task },
+                onDelete = { deleteTarget = "TUGAS" to task },
             )
         }
     }
@@ -749,6 +751,7 @@ fun TugasKuisScreen(groupName: String, groupIdOverride: Long? = null) {
                 total = students.size,
                 onEdit = { editQuiz = quiz; showQuiz = true },
                 onGrade = { gradeTarget = "KUIS" to quiz },
+                onDelete = { deleteTarget = "KUIS" to quiz },
             )
         }
     }
@@ -787,6 +790,51 @@ fun TugasKuisScreen(groupName: String, groupIdOverride: Long? = null) {
             onClose = { if (!busy) gradeTarget = null },
         )
     }
+
+    deleteTarget?.let { (kind, task) ->
+        val taskId = when (task) {
+            is Assignment -> task.id.toLongOrNull()
+            is Quiz -> task.id.toLongOrNull()
+            else -> null
+        }
+        val taskTitle = when (task) {
+            is Assignment -> task.title
+            is Quiz -> task.title
+            else -> ""
+        }
+        val label = if (kind == "TUGAS") "tugas" else "kuis"
+        QConfirmDialog(
+            title = "Hapus $label?",
+            body = "\"$taskTitle\" akan dihapus permanen beserta nilai mahasiswa yang sudah masuk untuk $label ini. Rata-rata nilai akan dihitung ulang. Nilai yang sudah disahkan Dosen tidak berubah.",
+            confirm = "Hapus",
+            danger = true,
+            onConfirm = {
+                val profile = Live.profile
+                if (profile == null || groupId == null || taskId == null) {
+                    Toast.makeText(context, "Tidak bisa menghapus saat ini", Toast.LENGTH_LONG).show()
+                    deleteTarget = null
+                } else if (!busy) {
+                    busy = true
+                    scope.launch {
+                        val result = if (kind == "TUGAS") {
+                            RepoWrite.deleteTask(groupId, taskId)
+                        } else {
+                            RepoWrite.deleteQuiz(groupId, taskId)
+                        }
+                        result
+                            .onSuccess {
+                                Sync.refresh(profile)
+                                deleteTarget = null
+                                Toast.makeText(context, "${label.replaceFirstChar { it.uppercase() }} dihapus", Toast.LENGTH_SHORT).show()
+                            }
+                            .onFailure { Toast.makeText(context, it.message ?: "Gagal menghapus $label", Toast.LENGTH_LONG).show() }
+                        busy = false
+                    }
+                }
+            },
+            onDismiss = { if (!busy) deleteTarget = null },
+        )
+    }
 }
 
 @Composable
@@ -800,6 +848,7 @@ private fun TaskManageCard(
     total: Int,
     onEdit: () -> Unit,
     onGrade: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -828,6 +877,8 @@ private fun TaskManageCard(
             TextAction("Isi nilai", onClick = onGrade)
             Spacer(Modifier.width(16.dp))
             TextAction("Ubah", onClick = onEdit)
+            Spacer(Modifier.width(16.dp))
+            TextAction("Hapus", onClick = onDelete, color = cs.error)
         }
     }
 }

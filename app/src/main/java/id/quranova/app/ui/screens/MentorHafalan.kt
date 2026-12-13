@@ -108,19 +108,6 @@ import id.quranova.app.ui.theme.Q
 import id.quranova.app.ui.theme.QuranTextStyles
 import kotlinx.coroutines.launch
 
-private fun defaultMemorizations(passed: Int): List<Memorization> = Sample.surahs.mapIndexed { index, surah ->
-    when {
-        index < passed -> Memorization(surah.number, MemorizationStatus.LULUS, (87 + index % 3).toDouble())
-        index == passed -> Memorization(
-            surah.number,
-            MemorizationStatus.PERLU_PERBAIKAN,
-            74.0,
-            "Perlu diulang pada ayat pertengahan.",
-        )
-        else -> Memorization(surah.number, MemorizationStatus.BELUM_SETOR)
-    }
-}
-
 @Composable
 fun MentorHafalanScreen(groupName: String) {
     val scope = rememberCoroutineScope()
@@ -133,7 +120,6 @@ fun MentorHafalanScreen(groupName: String) {
         return
     }
     var selectedId by remember(list) { mutableStateOf(list.first().student.id) }
-    val records = remember { mutableStateMapOf<String, List<Memorization>>() }
     val summaryNotes = remember { mutableStateMapOf<String, String>() }
     var saved by remember { mutableStateOf(false) }
     var openNote by remember { mutableStateOf(false) }
@@ -146,9 +132,10 @@ fun MentorHafalanScreen(groupName: String) {
     fun memorizationsFor(p: Progress): List<Memorization> {
         val sid = p.student.id.toLongOrNull()
         return Sample.memorizationsByStudent[sid]
-            ?: defaultMemorizations(p.surahPassed)
+            ?: Sample.surahs.sortedBy { it.number }
+                .map { Memorization(it.number, MemorizationStatus.BELUM_SETOR) }
     }
-    val memorizations = records[selectedId] ?: memorizationsFor(selected)
+    val memorizations = memorizationsFor(selected)
     val passedCount = memorizations.count { it.passed }
 
     PageHead("Setoran hafalan", "$groupName · diverifikasi langsung saat bimbingan")
@@ -350,8 +337,7 @@ fun MentorHafalanScreen(groupName: String) {
         )
     }
     openSurah?.let { (student, surah) ->
-        val initial = (records[student.student.id] ?: memorizationsFor(student))
-            .firstOrNull { it.surah == surah.number }
+        val initial = memorizationsFor(student).firstOrNull { it.surah == surah.number }
             ?: Memorization(surah.number, MemorizationStatus.BELUM_SETOR)
         SurahSheet(
             studentName = student.student.name,
@@ -359,8 +345,6 @@ fun MentorHafalanScreen(groupName: String) {
             initial = initial,
             onClose = { openSurah = null },
             onSave = { updated ->
-                val current = records[student.student.id] ?: memorizationsFor(student)
-                records[student.student.id] = current.map { if (it.surah == updated.surah) updated else it }
                 saved = false
                 openSurah = null
 
