@@ -819,6 +819,30 @@ object RepoWrite {
         ).decodeAs<Long>()
     }.mapRpcError()
 
+    /** Hapus tugas beserta nilai mahasiswanya (cascade), lalu hitung ulang rata-rata. */
+    suspend fun deleteTask(groupId: Long, taskId: Long): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "mentor_delete_task",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_task_id", taskId)
+            },
+        )
+        Unit
+    }.mapRpcError()
+
+    /** Hapus kuis beserta nilai mahasiswanya (cascade), lalu hitung ulang rata-rata. */
+    suspend fun deleteQuiz(groupId: Long, quizId: Long): Result<Unit> = runCatching {
+        db().postgrest.rpc(
+            "mentor_delete_quiz",
+            buildJsonObject {
+                put("p_group_id", groupId)
+                put("p_quiz_id", quizId)
+            },
+        )
+        Unit
+    }.mapRpcError()
+
     /** Nilai satu tugas/kuis untuk satu mahasiswa; rata-rata ikut masuk nilai akhir. */
     suspend fun saveTaskGrade(
         groupId: Long,
