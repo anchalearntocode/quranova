@@ -46,7 +46,6 @@ data class Profile(
 )
 
 object AuthRepository {
-    private const val PREFS_NAME = "quranova_auth_cache"
     private const val KEY_PROFILE = "cached_profile"
 
     private var appContext: Context? = null
@@ -68,7 +67,7 @@ object AuthRepository {
                 role = p.role.name,
                 gender = p.gender?.name,
             )
-            ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            SecurePrefs.get(ctx)
                 .edit()
                 .putString(KEY_PROFILE, json.encodeToString(dto))
                 .commit()
@@ -78,7 +77,7 @@ object AuthRepository {
     fun loadCachedProfile(): Profile? {
         val ctx = appContext ?: return null
         return runCatching {
-            val raw = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val raw = SecurePrefs.get(ctx)
                 .getString(KEY_PROFILE, null) ?: return null
             val dto = json.decodeFromString<CachedProfile>(raw)
             Profile(
@@ -95,7 +94,7 @@ object AuthRepository {
 
     private fun clearCachedProfile() {
         val ctx = appContext ?: return
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        ctx.let { SecurePrefs.get(it) }
             .edit()
             .remove(KEY_PROFILE)
             .commit()

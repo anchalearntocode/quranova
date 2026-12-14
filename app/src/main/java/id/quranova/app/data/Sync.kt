@@ -2,9 +2,11 @@ package id.quranova.app.data
 
 import id.quranova.app.ui.components.AttendanceKind
 import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.storage.storage
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.time.Duration.Companion.hours
 
 private val MONTHS = arrayOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 
@@ -52,6 +54,25 @@ internal fun dayOfWeekName(d: Int): String = when (d) {
 }
 
 internal fun shortClass(code: String): String = code.replace('-', ' ')
+
+/** Buat signed URL (1 jam) untuk bucket privat; kembalikan peta path -> URL. */
+private suspend fun signedUrls(
+    bucket: String,
+    urls: List<String>,
+    pathOf: (String) -> String? = { submissionPath(it) },
+): Map<String, String> {
+    val paths = urls.mapNotNull(pathOf).distinct()
+    if (paths.isEmpty()) return emptyMap()
+    return runCatching {
+        Cloud.client.storage.from(bucket)
+            .createSignedUrls(1.hours, paths)
+            .filter { it.error == null }
+            .associate { it.path to it.signedURL }
+    }.getOrDefault(emptyMap())
+}
+
+private fun signedSubmission(url: String, signed: Map<String, String>): String =
+    submissionPath(url)?.let { signed[it] } ?: url
 
 /**
  * Menarik data dari Supabase sesuai peran akun lalu mengisi [Live].
@@ -274,20 +295,23 @@ object Sync {
             .toMap()
 
         val materials = Repo.materials(myGroupIds)
+        val signedMaterial = signedUrls("materials", materials.mapNotNull { it.fileUrl }, ::materialPath)
         Live.materials = materials.sortedBy { it.meeting }.map { m ->
+            val path = m.fileUrl?.let { materialPath(it) }
             Material(
                 id = m.id,
                 meeting = m.meeting,
                 title = m.title,
                 summary = m.content ?: "",
                 date = fmtDate(m.createdAt),
-                file = m.fileUrl?.substringAfterLast('/') ?: "-",
-                url = m.fileUrl,
+                file = m.fileUrl?.substringAfterLast('/')?.substringBefore('?') ?: "-",
+                url = path?.let { signedMaterial[it] },
             )
         }
 
         val assignments = Repo.assignments(myGroupIds)
         val taskSubs = Repo.submissions(assignments.map { it.id })
+        val submissionSigned = signedUrls("submissions", taskSubs.mapNotNull { it.fileUrl })
         val taskGradeByKey = taskSubs
             .filter { it.score != null }
             .associateBy { "${it.assignmentId}:${it.studentId}" }
@@ -309,7 +333,7 @@ object Sync {
                 taskTotal = taskCount,
                 done = taskDoneByStudent[a.id] ?: 0,
                 submissionNote = mine?.summaryText,
-                submissionFileUrl = mine?.fileUrl,
+                submissionFileUrl = mine?.fileUrl?.let { signedSubmission(it, submissionSigned) },
                 submittedAt = mine?.submittedAt?.let { fmtDate(it) },
             )
         }
@@ -339,7 +363,7 @@ object Sync {
                     feedback = s.feedback,
                     gradedAt = fmtDate(s.gradedAt),
                     submissionNote = s.summaryText,
-                    submissionFileUrl = s.fileUrl,
+                    submissionFileUrl = s.fileUrl?.let { signedSubmission(it, submissionSigned) },
                     submittedAt = s.submittedAt?.let { fmtDate(it) },
                 )
             }

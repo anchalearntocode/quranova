@@ -110,9 +110,23 @@ private data class GroupGenderRow(val id: Long, val gender: String)
 private fun safeName(fileName: String): String =
     fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(60)
 
-private fun materialPath(fileUrl: String): String? {
-    val marker = "/object/public/materials/"
-    return if (fileUrl.contains(marker)) fileUrl.substringAfter(marker) else null
+/** Ambil path objek dari URL publik/bertanda tangan, atau nilai path mentah. */
+internal fun materialPath(fileUrl: String): String? =
+    storagePath(fileUrl, "materials")
+
+/** Path objek bucket submissions dari URL publik/bertanda tangan atau path mentah. */
+internal fun submissionPath(fileUrl: String): String? =
+    storagePath(fileUrl, "submissions")
+
+private fun storagePath(fileUrl: String, bucket: String): String? {
+    val marker = listOf("/object/public/$bucket/", "/object/sign/$bucket/")
+        .firstOrNull { fileUrl.contains(it) }
+    val path = when {
+        marker != null -> fileUrl.substringAfter(marker).substringBefore('?')
+        fileUrl.startsWith("http") -> null
+        else -> fileUrl
+    }
+    return path?.takeIf { it.isNotBlank() }
 }
 
 private fun nowIso(): String = Instant.now().toString()
@@ -146,7 +160,7 @@ object RepoWrite {
             upsert = true
             contentType = mime.let { io.ktor.http.ContentType.parse(it) }
         }
-        val url = bucket.publicUrl(path)
+        val url = path
         db().from("learning_materials").insert(
             MaterialInsert(
                 groupId = groupId,
@@ -173,7 +187,7 @@ object RepoWrite {
             upsert = true
             contentType = mime.let { io.ktor.http.ContentType.parse(it) }
         }
-        val url = bucket.publicUrl(path)
+        val url = path
         db().from("learning_materials").update({
             set("title", title.ifBlank { fileName })
             set("file_storage_url", url)
@@ -223,7 +237,7 @@ object RepoWrite {
         }
     }
 
-    /** Unggah berkas hasil tugas (opsional) ke bucket submissions lalu kembalikan URL publiknya. */
+    /** Unggah berkas hasil tugas (opsional) ke bucket submissions lalu kembalikan path objeknya. */
     suspend fun uploadSubmissionFile(
         studentId: Long,
         assignmentId: Long,
@@ -237,7 +251,7 @@ object RepoWrite {
             upsert = true
             contentType = mime.let { io.ktor.http.ContentType.parse(it) }
         }
-        bucket.publicUrl(path)
+        path
     }
 
     /** Mahasiswa mengirim komentar dan/atau berkas hasil tugas; nilai tetap diisi Pementor. */
