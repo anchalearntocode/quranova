@@ -33,6 +33,18 @@ android {
         buildConfig = true
     }
 
+    buildTypes {
+        release {
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -50,6 +62,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("com.composables:icons-lucide-cmp:2.2.1")
     implementation("androidx.navigation:navigation-compose:2.10.2")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     implementation("io.github.jan-tennert.supabase:postgrest-kt:3.1.4")
     implementation("io.github.jan-tennert.supabase:auth-kt:3.1.4")
