@@ -13,6 +13,12 @@ val localProps = Properties().apply {
 val supabaseUrl = localProps.getProperty("SUPABASE_URL").orEmpty()
 val supabaseKey = localProps.getProperty("SUPABASE_ANON_KEY").orEmpty()
 
+// Keystore rilis sengaja disimpan di luar repo (../quranova-keys/keystore.properties).
+val releaseProps = Properties().apply {
+    val file = rootProject.file("../quranova-keys/keystore.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
 android {
     namespace = "id.quranova.app"
     compileSdk = 37
@@ -33,8 +39,20 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseProps.isNotEmpty()) {
+                storeFile = file(releaseProps.getProperty("storeFile"))
+                storePassword = releaseProps.getProperty("storePassword")
+                keyAlias = releaseProps.getProperty("keyAlias")
+                keyPassword = releaseProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = if (releaseProps.isNotEmpty()) signingConfigs.getByName("release") else null
             isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
