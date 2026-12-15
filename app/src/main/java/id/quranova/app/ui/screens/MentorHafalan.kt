@@ -122,20 +122,39 @@ import id.quranova.app.ui.theme.QBrush
 import id.quranova.app.ui.theme.QuranTextStyles
 import kotlinx.coroutines.launch
 
+<<<<<<< HEAD
+=======
+// Tanpa data di server, semua surah tampil BELUM_SETOR. Jangan mengarang status
+// lulus/perbaikan: Pementor bisa tanpa sengaja menyimpannya ke database.
+private fun defaultMemorizations(): List<Memorization> =
+    Sample.surahs.map { Memorization(it.number, MemorizationStatus.BELUM_SETOR) }
+
+>>>>>>> aa25ff2 (Simpan sementara perubahan lokal sebelum ambil update teman)
 @Composable
 fun MentorHafalanScreen(groupName: String) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val list = Sample.progress
+    val allProgress = Sample.progress
+    val list = allProgress.filter { it.student.group == groupName }.ifEmpty { allProgress }
     if (list.isEmpty()) {
         PageHead("Setoran hafalan", groupName)
         Spacer(Modifier.height(10.dp))
         Text("Belum ada mahasiswa terdaftar di kelompok ini.", fontSize = 13.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
+<<<<<<< HEAD
     var selectedId by remember(list) { mutableStateOf(list.first().student.id) }
+=======
+    val groupStudentIds = list.mapNotNull { it.student.id.toLongOrNull() }.toSet()
+    val pendingSetoran = Sample.pendingSetoran.filter { it.studentId in groupStudentIds }
+    // Buka layar langsung pada mahasiswa yang setorannya menunggu review, agar
+    // daftar surah di bawah sinkron dengan kartu setoran yang tampil.
+    var selectedId by remember(list) {
+        mutableStateOf(pendingSetoran.firstOrNull()?.studentId?.toString() ?: list.first().student.id)
+    }
+    val records = remember { mutableStateMapOf<String, List<Memorization>>() }
+>>>>>>> aa25ff2 (Simpan sementara perubahan lokal sebelum ambil update teman)
     val summaryNotes = remember { mutableStateMapOf<String, String>() }
-    var saved by remember { mutableStateOf(false) }
     var openNote by remember { mutableStateOf(false) }
     var openSurah by remember { mutableStateOf<Pair<Progress, Surah>?>(null) }
     var filter by remember { mutableStateOf("Semua") }
@@ -146,8 +165,12 @@ fun MentorHafalanScreen(groupName: String) {
     fun memorizationsFor(p: Progress): List<Memorization> {
         val sid = p.student.id.toLongOrNull()
         return Sample.memorizationsByStudent[sid]
+<<<<<<< HEAD
             ?: Sample.surahs.sortedBy { it.number }
                 .map { Memorization(it.number, MemorizationStatus.BELUM_SETOR) }
+=======
+            ?: defaultMemorizations()
+>>>>>>> aa25ff2 (Simpan sementara perubahan lokal sebelum ambil update teman)
     }
     val memorizations = memorizationsFor(selected)
     val passedCount = memorizations.count { it.passed }
@@ -162,11 +185,14 @@ fun MentorHafalanScreen(groupName: String) {
 
     Spacer(Modifier.height(12.dp))
 
-    val pendingSetoran = Sample.pendingSetoran
     if (pendingSetoran.isNotEmpty()) {
         SectionHead("Menunggu review video")
         pendingSetoran.forEach { item ->
-            QCard(modifier = Modifier.padding(bottom = 10.dp)) {
+            QCard(
+                modifier = Modifier
+                    .padding(bottom = 10.dp)
+                    .clickable { selectedId = item.studentId.toString() },
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(item.studentName, fontSize = 14.sp, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
@@ -215,7 +241,7 @@ fun MentorHafalanScreen(groupName: String) {
                     .height(40.dp)
                     .background(if (active) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.surface, RoundedCornerShape(6.dp))
                     .border(1.dp, if (active) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
-                    .clickable { selectedId = p.student.id; saved = false }
+                    .clickable { selectedId = p.student.id }
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -302,12 +328,6 @@ fun MentorHafalanScreen(groupName: String) {
         }
     }
     Spacer(Modifier.height(14.dp))
-    PrimaryButton(if (saved) "Setoran tersimpan" else "Simpan setoran", onClick = { saved = true })
-    Spacer(Modifier.height(8.dp))
-    if (saved) {
-        StatusPill("Tersimpan · $passedCount lulus", Tone.POSITIVE)
-    }
-    Spacer(Modifier.height(10.dp))
     Text(
         "Status lulus dan skor masuk otomatis ke List Pementoring serta rekap nilai. Capaian hafalan = surah lulus ÷ 25 × 100.",
         fontSize = 11.sp,
@@ -359,7 +379,12 @@ fun MentorHafalanScreen(groupName: String) {
             initial = initial,
             onClose = { openSurah = null },
             onSave = { updated ->
+<<<<<<< HEAD
                 saved = false
+=======
+                val current = records[student.student.id] ?: memorizationsFor(student)
+                records[student.student.id] = current.map { if (it.surah == updated.surah) updated else it }
+>>>>>>> aa25ff2 (Simpan sementara perubahan lokal sebelum ambil update teman)
                 openSurah = null
 
                 val profile = Live.profile

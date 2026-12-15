@@ -427,6 +427,7 @@ object Sync {
                     val s = surahById[m.surahId] ?: return@mapNotNull null
                     PendingSetoran(
                         id = m.id,
+                        studentId = m.studentId,
                         studentName = byId[m.studentId]?.fullName ?: "-",
                         surahNumber = s.number,
                         surahLatin = s.latin,

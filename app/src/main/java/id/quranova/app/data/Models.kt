@@ -331,6 +331,7 @@ data class GroupMonitor(
 
 data class PendingSetoran(
     val id: Long,
+    val studentId: Long,
     val studentName: String,
     val surahNumber: Int,
     val surahLatin: String,
