@@ -294,8 +294,10 @@ object Repo {
     suspend fun hafalanVideoUrl(path: String): String =
         db().storage.from("hafalan").createSignedUrl(path, 1.hours)
 
+    /** Direktori pengguna via view aman (email/NIM kosong untuk non-staf); fallback ke tabel bila view belum ada. */
     suspend fun users(): List<UserDto> =
-        db().from("users").select().decodeList<UserDto>()
+        runCatching { db().from("users_directory").select().decodeList<UserDto>() }
+            .getOrElse { db().from("users").select().decodeList<UserDto>() }
 
     suspend fun classes(): List<ClassDto> =
         db().from("classes").select().decodeList<ClassDto>()

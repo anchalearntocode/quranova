@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package id.quranova.app.data
 
 import android.content.Context

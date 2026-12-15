@@ -80,12 +80,12 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("com.composables:icons-lucide-cmp:2.2.1")
     implementation("androidx.navigation:navigation-compose:2.10.2")
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.security:security-crypto:1.1.0")
 
-    implementation("io.github.jan-tennert.supabase:postgrest-kt:3.1.4")
-    implementation("io.github.jan-tennert.supabase:auth-kt:3.1.4")
-    implementation("io.github.jan-tennert.supabase:storage-kt:3.1.4")
-    implementation("io.ktor:ktor-client-okhttp:3.1.2")
+    implementation("io.github.jan-tennert.supabase:postgrest-kt:3.2.2")
+    implementation("io.github.jan-tennert.supabase:auth-kt:3.2.2")
+    implementation("io.github.jan-tennert.supabase:storage-kt:3.2.2")
+    implementation("io.ktor:ktor-client-okhttp:3.2.3")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
