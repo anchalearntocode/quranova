@@ -39,7 +39,7 @@ select
 from public.users u
 where public.can_view_user(u.id);
 
-revoke all on public.users_directory from public, anon;
+revoke all on public.users_directory from public, anon, authenticated;
 grant select on public.users_directory to authenticated;
 
 commit;
@@ -54,8 +54,9 @@ from information_schema.columns
 where table_schema = 'public' and table_name = 'users_directory'
 order by ordinal_position;
 
--- B. Hak akses: anon tidak boleh punya SELECT.
+-- B. Hak akses: authenticated hanya SELECT, anon tidak punya apa-apa.
 select grantee, privilege_type
 from information_schema.role_table_grants
 where table_schema = 'public' and table_name = 'users_directory'
+  and grantee in ('anon', 'authenticated')
 order by grantee, privilege_type;
